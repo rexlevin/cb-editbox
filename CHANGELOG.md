@@ -4,6 +4,24 @@
 
 格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/)。
 
+## [0.1.2] - 2026-11-30
+
+### feat | 新功能 / Features
+
+状态栏新增缩进方式显示与切换，展示当前使用空格还是 Tab 以及每级缩进对应的空格数
+自动缩进遵循当前缩进方式，Enter 续行、Tab 键与输入时自动重排统一按该方式缩进
+设置新增默认缩进方式与自动缩进开关，单文件缩进方式可覆盖默认值并随会话恢复
+
+Add indent style display and switching in the status bar, showing spaces or tabs and the number of columns per indent level
+Auto-indent follows the current indent style, so Enter continuation, the Tab key and re-indent on input all use that style
+Add default indent style and auto-indent settings; the per-file indent style overrides the default and is restored with the session
+
+### build | 构建 / Build
+
+更新项目版本号至 0.1.2
+
+Bump project version to 0.1.2
+
 ## [0.1.1] - 2026-11-24
 
 ### feat | 新功能 / Features

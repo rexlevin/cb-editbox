@@ -25,6 +25,8 @@ export const useEditorStore = defineStore('editor', {
         tabs: [],
         activeId: null,
         zoomFactor: 1, // 界面缩放比例（唯一来源，状态栏据此显示）
+        tabSize: 4, // Tab 宽度（全局设置，状态栏显示与缩进换算共用）
+        defaultIndentStyle: 'spaces', // 全局默认缩进方式：'spaces' | 'tabs'
         contextKey: 'default', // 当前编辑上下文：'default' | `ws:<root>`
         contexts: {} // 非活动上下文会话快照：key → ContextSession
     }),
@@ -35,6 +37,12 @@ export const useEditorStore = defineStore('editor', {
         },
         dirtyCount(state) {
             return state.tabs.filter(t => t.dirty).length;
+        },
+        // 当前标签页实际生效的缩进方式：单文件覆盖优先，否则跟随全局默认
+        activeIndentStyle(state) {
+            const tab = state.tabs.find(t => t.id === state.activeId);
+            if (!tab) return state.defaultIndentStyle;
+            return tab.indentStyle || state.defaultIndentStyle;
         }
     },
 
@@ -85,6 +93,7 @@ export const useEditorStore = defineStore('editor', {
                     dirty: t.dirty,
                     backupId: t.backupId,
                     language: t.language,
+                    indentStyle: t.indentStyle || null,
                     cursorLine: t.cursorLine,
                     cursorCol: t.cursorCol,
                     scrollTop: t.scrollTop
@@ -153,6 +162,9 @@ export const useEditorStore = defineStore('editor', {
                             dirty: true,
                             backupId: saved.backupId,
                             language: saved.language || null,
+                            indentStyle: saved.indentStyle === 'tabs' || saved.indentStyle === 'spaces'
+                                ? saved.indentStyle
+                                : null,
                             cursorLine: saved.cursorLine || 1,
                             cursorCol: saved.cursorCol || 1,
                             scrollTop: saved.scrollTop || 0
@@ -177,6 +189,9 @@ export const useEditorStore = defineStore('editor', {
                     dirty: false,
                     backupId: null,
                     language: saved.language || null,
+                    indentStyle: saved.indentStyle === 'tabs' || saved.indentStyle === 'spaces'
+                        ? saved.indentStyle
+                        : null,
                     cursorLine: saved.cursorLine || 1,
                     cursorCol: saved.cursorCol || 1,
                     scrollTop: saved.scrollTop || 0
@@ -277,7 +292,8 @@ export const useEditorStore = defineStore('editor', {
 
         pushTab(fields) {
             _tabSeq += 1;
-            const tab = { id: _tabSeq, docRev: 0, ...fields };
+            // indentStyle 为单文件缩进覆盖；null 表示跟随全局默认设置
+            const tab = { id: _tabSeq, docRev: 0, indentStyle: null, ...fields };
             this.tabs.push(tab);
             return tab;
         },
@@ -464,6 +480,18 @@ export const useEditorStore = defineStore('editor', {
             tab.dirty = false;
             tab.backupId = null;
             tab.docRev += 1; // 触发 CodeEditor 内容替换
+            this.persistSession();
+        },
+
+        // ---------- 缩进方式（单文件覆盖，仅影响新输入） ----------
+        setTabIndentStyle(tabId, style) {
+            const tab = this.tabs.find(t => t.id === tabId);
+            if (!tab) return;
+            const next = style === 'tabs' || style === 'spaces' ? style : null;
+            // 与全局默认一致时回到「跟随默认」，避免后续默认变更被单文件锁定
+            const value = next === this.defaultIndentStyle ? null : next;
+            if (tab.indentStyle === value) return;
+            tab.indentStyle = value;
             this.persistSession();
         },
 

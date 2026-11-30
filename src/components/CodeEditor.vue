@@ -10,9 +10,9 @@ import {
     lineNumbers, highlightActiveLineGutter, highlightSpecialChars, drawSelection,
     dropCursor, rectangularSelection, crosshairCursor, highlightActiveLine
 } from '@codemirror/view';
-import { EditorState, Compartment } from '@codemirror/state';
+import { EditorState, Compartment, Prec } from '@codemirror/state';
 import {
-    indentWithTab, undo, redo, selectAll,
+    indentWithTab, undo, redo, selectAll, insertNewline,
     history, historyKeymap, defaultKeymap
 } from '@codemirror/commands';
 import {
@@ -47,7 +47,6 @@ const editorSetup = [
     drawSelection(),
     dropCursor(),
     EditorState.allowMultipleSelections.of(true),
-    indentOnInput(),
     syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
     bracketMatching(),
     closeBrackets(),
@@ -80,12 +79,15 @@ const wrapComp = new Compartment();
 const lineNumComp = new Compartment();
 const themeComp = new Compartment();
 const indentComp = new Compartment();
+const autoIndentComp = new Compartment();
 const whitespaceComp = new Compartment();
 const minimapComp = new Compartment();
 const markdownComp = new Compartment();
 const outlineComp = new Compartment();
 
 let tabSize = 4;
+let defaultIndentStyle = 'spaces'; // 全局默认缩进方式：'spaces' | 'tabs'
+let autoIndentEnabled = true;
 let showWhitespace = false;
 let showEol = false;
 let markdownPreview = true;
@@ -218,10 +220,25 @@ const searchPanelDecorator = ViewPlugin.fromClass(class {
 });
 
 // ---------------------------------------------------------------------------
-// 缩进配置：Tab 宽度同时用于显示宽度与自动缩进单位
+// 缩进配置：Tab 宽度同时用于显示宽度与自动缩进单位；
+// 缩进方式优先取当前文件覆盖，否则跟随全局默认（空格 / Tab）
 // ---------------------------------------------------------------------------
-function indentExtensions(size) {
-    return [EditorState.tabSize.of(size), indentUnit.of(' '.repeat(size))];
+function effectiveIndentStyle() {
+    return props.tab.indentStyle === 'tabs' || props.tab.indentStyle === 'spaces'
+        ? props.tab.indentStyle
+        : defaultIndentStyle;
+}
+
+function indentExtensions() {
+    return [
+        EditorState.tabSize.of(tabSize),
+        indentUnit.of(effectiveIndentStyle() === 'tabs' ? '\t' : ' '.repeat(tabSize))
+    ];
+}
+
+function applyIndent() {
+    if (!view || view.destroyed) return;
+    view.dispatch({ effects: indentComp.reconfigure(indentExtensions()) });
 }
 
 // ---------------------------------------------------------------------------
@@ -339,6 +356,8 @@ onMounted(async () => {
         if (s.editorFontFamily) fontFamily.value = s.editorFontFamily;
         if (s.editorFontSize) fontSize.value = s.editorFontSize;
         tabSize = [2, 4, 8].includes(Number(s.tabSize)) ? Number(s.tabSize) : 4;
+        defaultIndentStyle = s.indentStyle === 'tabs' ? 'tabs' : 'spaces';
+        autoIndentEnabled = s.autoIndent !== false;
         showWhitespace = s.showWhitespace === true;
         showEol = s.showEol === true;
         markdownPreview = s.markdownLivePreview !== false;
@@ -354,6 +373,14 @@ onMounted(async () => {
         doc: props.tab.content,
         extensions: [
             editorSetup,
+            // Enter 的自动缩进开关需先于默认键位判定（同优先级下先注册的键位优先），
+            // 故单独提升优先级；自动缩进开启时返回 false，交回默认的语法缩进行为
+            Prec.high(keymap.of([
+                {
+                    key: 'Enter',
+                    run: (cm) => (autoIndentEnabled ? false : insertNewline(cm))
+                }
+            ])),
             // 查找/替换面板固定在编辑器顶部（默认在底部）
             search({ top: true }),
             searchPanelDecorator,
@@ -373,7 +400,8 @@ onMounted(async () => {
                 indentWithTab
             ]),
             languageComp.of([]),
-            indentComp.of(indentExtensions(tabSize)),
+            indentComp.of(indentExtensions()),
+            autoIndentComp.of(autoIndentEnabled ? indentOnInput() : []),
             whitespaceComp.of(whitespaceExtensions(showWhitespace, showEol)),
             wrapComp.of(wordWrap ? EditorView.lineWrapping : []),
             lineNumComp.of(lineNumbers ? [] : EditorView.theme({ '.cm-gutters': { display: 'none !important' } })),
@@ -452,6 +480,11 @@ watch(() => props.tab.language, () => {
     applyOutline();
 });
 
+// 单文件缩进方式变化（状态栏切换）→ 立即按新方式缩进新输入
+watch(() => props.tab.indentStyle, () => {
+    applyIndent();
+});
+
 // 暴露给菜单栏/设置窗口的命令
 function focusEditor() {
     if (view && !view.destroyed) view.focus();
@@ -468,8 +501,21 @@ function setTabSize(size) {
     const next = [2, 4, 8].includes(Number(size)) ? Number(size) : 4;
     if (next === tabSize) return;
     tabSize = next;
+    applyIndent();
+}
+function setDefaultIndentStyle(style) {
+    const next = style === 'tabs' ? 'tabs' : 'spaces';
+    if (next === defaultIndentStyle) return;
+    defaultIndentStyle = next;
+    // 仅影响跟随默认值的文件，单文件覆盖保持不变
+    applyIndent();
+}
+function setAutoIndent(on) {
+    const next = Boolean(on);
+    if (next === autoIndentEnabled) return;
+    autoIndentEnabled = next;
     if (view && !view.destroyed) {
-        view.dispatch({ effects: indentComp.reconfigure(indentExtensions(tabSize)) });
+        view.dispatch({ effects: autoIndentComp.reconfigure(next ? indentOnInput() : []) });
     }
 }
 function setShowWhitespace(on) {
@@ -596,6 +642,7 @@ function pasteCmd() {
 
 defineExpose({
     focusEditor, setLanguage, setWordWrap, setLineNumbers, setTabSize,
+    setDefaultIndentStyle, setAutoIndent,
     setShowWhitespace, setShowEol, setShowMinimap, setShowOutline, setMarkdownPreview,
     setEditorFont, setAppTheme,
     spacesToTabs, tabsToSpaces,

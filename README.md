@@ -12,7 +12,7 @@ EditBox is a fast, native-feeling editor focused on everyday text and code editi
 
 ### Main window
 
-Multi-tab bar at the top, the CodeMirror editing area in the center, and a status bar at the bottom showing cursor position, encoding, line endings, document language and zoom level — the encoding and line-ending controls can be switched right from the bar.
+Multi-tab bar at the top, the CodeMirror editing area in the center, and a status bar at the bottom showing cursor position, encoding, line endings, indent style, document language and zoom level — the encoding, line-ending and indent controls can be switched right from the bar.
 
 ![Main window with multiple tabs open](./public/screenshots/main.png)
 
@@ -66,7 +66,7 @@ A standalone settings window for language, appearance, fonts, keyboard shortcuts
 - **External change watching** — files modified on disk reload automatically when untouched, and prompt for conflict resolution when you have unsaved edits; if a file is deleted externally, you can keep the buffer or close the tab.
 - **Safe close** — closing a tab or window with unsaved changes offers Save / Don't Save / Cancel.
 - **Large files** — files larger than 10 MB are refused instead of opened, keeping the editor responsive.
-- **Display options** — word-wrap, line-number, whitespace, line-ending and minimap toggles, tab width (2 / 4 / 8) with spaces-to-tabs and tabs-to-spaces conversion, adjustable interface and editor fonts, and light / dark / system themes (the editor theme follows automatically).
+- **Display options** — word-wrap, line-number, whitespace, line-ending and minimap toggles, tab width (2 / 4 / 8), default indent style (spaces / tabs), auto-indent switch, and spaces-to-tabs / tabs-to-spaces conversion, adjustable interface and editor fonts, and light / dark / system themes (the editor theme follows automatically).
 - **Interface zoom** — Ctrl + mouse wheel or `Ctrl + =` / `Ctrl + -` / `Ctrl + 0`; the zoom level, window size and position are remembered across restarts.
 - **Internationalization** — Simplified Chinese and English.
 - **Native menus** — File, Edit, Search, View, Language, Options and Help, with a standalone settings window (language, appearance, fonts, keyboard shortcuts, about).
@@ -84,9 +84,9 @@ EditBox is a Canbox app and requires the [Canbox](https://canbox-io.github.io/ca
 2. Create a new file (`Ctrl + N`) or open an existing one (`Ctrl + O`); you can also drag files into the window or reopen one from **File > Recent Files**.
 3. Edit across tabs — each tab keeps its own undo history, cursor and scroll state. Use `Ctrl + PageUp` / `Ctrl + PageDown` to switch tabs and `Ctrl + Shift + PageUp` / `Ctrl + Shift + PageDown` to reorder them.
 4. Use the **Search** menu for find (`Ctrl + F`) and replace (`Ctrl + H`).
-5. Check or switch encoding and line endings from the status bar; switch syntax language from the **Language** menu or the quick picker (`Ctrl + K, M`). Toggle word wrap, line numbers, whitespace, line endings, minimap and Markdown live preview from the **View** menu; convert indentation between spaces and tabs from the **Edit** menu.
+5. Check or switch encoding, line endings and indent style (spaces / tabs, overridable per file) from the status bar; switch syntax language from the **Language** menu or the quick picker (`Ctrl + K, M`). Toggle word wrap, line numbers, whitespace, line endings, minimap and Markdown live preview from the **View** menu; convert indentation between spaces and tabs from the **Edit** menu.
 6. For Markdown documents, live preview is on by default — toggle it with `Ctrl + Shift + M`. Use the outline panel on the right to navigate headings, or collapse/expand it with `Ctrl + K, O`.
-7. Open settings with `Ctrl + ,` to change language, theme, zoom, tab width, Markdown preview and fonts, and to review all keyboard shortcuts. Press `Esc` to close the settings window.
+7. Open settings with `Ctrl + ,` to change language, theme, zoom, tab width, indent style, auto-indent, Markdown preview and fonts, and to review all keyboard shortcuts. Press `Esc` to close the settings window.
 
 ### Keyboard shortcuts
 

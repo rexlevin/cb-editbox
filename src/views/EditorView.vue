@@ -270,7 +270,15 @@ function onSettingApplied(key, value) {
     const editors = Object.values(editorRefs.value);
     if (key === 'wordWrap') editors.forEach(e => e.setWordWrap(value));
     else if (key === 'lineNumbers') editors.forEach(e => e.setLineNumbers(value));
-    else if (key === 'tabSize') editors.forEach(e => e.setTabSize(value));
+    else if (key === 'tabSize') {
+        store.tabSize = [2, 4, 8].includes(Number(value)) ? Number(value) : 4;
+        editors.forEach(e => e.setTabSize(value));
+    }
+    else if (key === 'indentStyle') {
+        store.defaultIndentStyle = value === 'tabs' ? 'tabs' : 'spaces';
+        editors.forEach(e => e.setDefaultIndentStyle(value));
+    }
+    else if (key === 'autoIndent') editors.forEach(e => e.setAutoIndent(value));
     else if (key === 'showWhitespace') editors.forEach(e => e.setShowWhitespace(value));
     else if (key === 'showEol') editors.forEach(e => e.setShowEol(value));
     else if (key === 'showMinimap') editors.forEach(e => e.setShowMinimap(value));
@@ -397,6 +405,9 @@ onMounted(async () => {
         if (s.statusFontFamily) root.setProperty('--status-font-family', s.statusFontFamily);
         if (s.statusFontSize) root.setProperty('--status-font-size', s.statusFontSize);
         if (s.explorerFontSize) workspace.explorerFontSize = parseInt(s.explorerFontSize) || 13;
+        // 缩进相关：状态栏展示 Tab 宽度与默认缩进方式
+        store.tabSize = [2, 4, 8].includes(Number(s.tabSize)) ? Number(s.tabSize) : 4;
+        store.defaultIndentStyle = s.indentStyle === 'tabs' ? 'tabs' : 'spaces';
         const mode = s.localeMode || localStorage.getItem('editbox-locale-mode') || 'system';
         locale.value = mode === 'system'
             ? (navigator.language.startsWith('zh') ? 'zh-CN' : 'en-US')

@@ -54,6 +54,20 @@
                 </div>
 
                 <div class="row">
+                    <label>{{ t('settings.indentStyle') }}</label>
+                    <el-radio-group :model-value="indentStyle" @change="onIndentStyle">
+                        <el-radio value="spaces">{{ t('settings.indentSpaces') }}</el-radio>
+                        <el-radio value="tabs">{{ t('settings.indentTabs') }}</el-radio>
+                    </el-radio-group>
+                </div>
+
+                <div class="row">
+                    <label>{{ t('settings.autoIndent') }}</label>
+                    <el-switch :model-value="autoIndent" @change="onAutoIndent" />
+                    <span class="desc-inline">{{ t('settings.autoIndentDesc') }}</span>
+                </div>
+
+                <div class="row">
                     <label>{{ t('settings.markdownPreview') }}</label>
                     <el-switch :model-value="markdownLivePreview" @change="onMarkdownPreview" />
                     <span class="desc-inline">{{ t('settings.markdownPreviewDesc') }}</span>
@@ -189,6 +203,8 @@ const localeMode = ref('system');
 const theme = ref('light');
 const zoomLevel = ref(1);
 const tabSize = ref(4);
+const indentStyle = ref('spaces');
+const autoIndent = ref(true);
 const markdownLivePreview = ref(true);
 const tabFontFamily = ref('');
 const tabFontSize = ref(13);
@@ -274,6 +290,16 @@ function onTabSize(v) {
     persist('tabSize', v);
 }
 
+function onIndentStyle(v) {
+    indentStyle.value = v;
+    persist('indentStyle', v);
+}
+
+function onAutoIndent(v) {
+    autoIndent.value = v;
+    persist('autoIndent', v);
+}
+
 function onMarkdownPreview(v) {
     markdownLivePreview.value = v;
     persist('markdownLivePreview', v);
@@ -353,6 +379,8 @@ onMounted(async () => {
         theme.value = s.theme || 'light';
         zoomLevel.value = await window.editbox.zoomGet();
         tabSize.value = [2, 4, 8].includes(Number(s.tabSize)) ? Number(s.tabSize) : 4;
+        indentStyle.value = s.indentStyle === 'tabs' ? 'tabs' : 'spaces';
+        autoIndent.value = s.autoIndent !== false;
         markdownLivePreview.value = s.markdownLivePreview !== false;
         tabFontFamily.value = s.tabFontFamily || '';
         tabFontSize.value = parseInt(s.tabFontSize) || 13;

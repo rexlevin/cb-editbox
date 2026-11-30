@@ -30,6 +30,22 @@
                 </el-dropdown-menu>
             </template>
         </el-dropdown>
+        <el-dropdown v-if="tab" trigger="click" @command="onIndentCommand">
+            <span class="cell clickable">
+                {{ indentLabel }}
+                <el-icon class="caret"><arrow-down /></el-icon>
+            </span>
+            <template #dropdown>
+                <el-dropdown-menu>
+                    <el-dropdown-item command="spaces" :icon="store.activeIndentStyle === 'spaces' ? Check : undefined">
+                        {{ $t('status.indentSpaces', { n: tabWidth }) }}
+                    </el-dropdown-item>
+                    <el-dropdown-item command="tabs" :icon="store.activeIndentStyle === 'tabs' ? Check : undefined">
+                        {{ $t('status.indentTabs', { n: tabWidth }) }}
+                    </el-dropdown-item>
+                </el-dropdown-menu>
+            </template>
+        </el-dropdown>
         <span class="cell" v-if="tab && tab.dirty">{{ $t('status.unsaved') }}</span>
         <span class="spacer"></span>
         <span class="cell" v-if="tab">{{ languageLabel }}</span>
@@ -39,7 +55,7 @@
 
 <script setup>
 import { computed } from 'vue';
-import { ArrowDown } from '@element-plus/icons-vue';
+import { ArrowDown, Check } from '@element-plus/icons-vue';
 import { useI18n } from 'vue-i18n';
 import { LanguageDescription } from '@codemirror/language';
 import { languages } from '@codemirror/language-data';
@@ -53,6 +69,17 @@ const eolLabel = computed(() => {
     return { crlf: 'CRLF', lf: 'LF', cr: 'CR' }[tab.value.eol] || 'LF';
 });
 const zoomPercent = computed(() => Math.round((store.zoomFactor || 1) * 100));
+// 缩进：显示当前生效方式（单文件覆盖优先，否则全局默认）与每级对应的空格数
+const tabWidth = computed(() => store.tabSize || 4);
+const indentLabel = computed(() => (store.activeIndentStyle === 'tabs'
+    ? t('status.indentTabs', { n: tabWidth.value })
+    : t('status.indentSpaces', { n: tabWidth.value })));
+
+// 切换当前文件的缩进方式：只影响后续输入，已有内容保持不变
+function onIndentCommand(command) {
+    if (!tab.value) return;
+    store.setTabIndentStyle(tab.value.id, command);
+}
 // 手动切换编码：选中项立即作用于当前文件（未命名文档在保存时生效）
 const encodings = [
     { key: 'utf-8', label: 'UTF-8', encoding: 'utf-8', hasBom: false },

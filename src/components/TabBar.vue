@@ -178,8 +178,10 @@ onBeforeUnmount(() => document.removeEventListener('click', closeMenu));
 }
 .edit-tabs :deep(.el-tabs__item) {
     white-space: nowrap;
-    height: 34px;
-    line-height: 34px;
+    /* 高度/行高随字号等比缩放（em 基于本元素 font-size）：
+       13px 字号时约 34px，与原先固定高度保持一致 */
+    height: 2.2em;
+    line-height: 2.2em;
     font-family: var(--tab-font-family, inherit);
     font-size: var(--tab-font-size, 13px);
     font-weight: 600;

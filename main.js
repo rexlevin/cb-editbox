@@ -18,6 +18,14 @@ const watcher = require('./lib/watcher');
 const { listFonts } = require('./lib/fonts');
 const { createWorkspaceManager } = require('./lib/workspace');
 const { createProjects } = require('./lib/projects');
+const taskbar = require('./lib/taskbar');
+
+// 在窗口创建前设置 AppUserModelID，保证任务栏分组与固定项能关联到本 APP。
+// 该 API 仅 Windows 有效（canbox-core/env.js 已按 appId 设置过，这里用于不经 injection 直接启动的场景），
+// 非 Windows 平台显式跳过，避免依赖“其它平台为 no-op”这一实现细节。
+if (process.platform === 'win32') {
+    app.setAppUserModelId(taskbar.appUserModelId());
+}
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 const EOL_KEYS = ['crlf', 'lf', 'cr'];
@@ -1022,6 +1030,8 @@ app.whenReady().then(() => {
     registerMediaProtocol();
     rebuildMenu();
     createWindow();
+    // 确保任务栏固定项与进程 AppUserModelID 关联（Windows）
+    taskbar.ensure();
 });
 
 app.on('window-all-closed', () => {

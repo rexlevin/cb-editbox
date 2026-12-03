@@ -61,6 +61,7 @@
             "main.js",
             "preload.js",
             "lib/**/*",
+            "icons/**/*",
             "build/**/*",
             "public/**/*",
             "package.json"

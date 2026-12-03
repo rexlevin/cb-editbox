@@ -76,7 +76,7 @@ A standalone settings window for language, appearance, fonts, keyboard shortcuts
 EditBox is a Canbox app and requires the [Canbox](https://canbox-io.github.io/canbox-pages/) runtime installed.
 
 - **From the app repository**: in Canbox Manager, open **App Repository**, find EditBox in the catalog and click download; then launch it from **My Apps**.
-- **Offline package**: download the canbox zip package from the [GitHub Releases](https://github.com/canbox-io/cb-editbox/releases) page, then use **Import ZIP** in Canbox Manager.
+- **Offline package**: download the canbox zip package from the [GitHub Releases](https://github.com/rexlevin/cb-editbox/releases) page, then use **Import ZIP** in Canbox Manager.
 
 ## Usage
 

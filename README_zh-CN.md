@@ -76,7 +76,7 @@ Markdown 语法实时呈现且当前行保留源码，任务列表复选框可�
 EditBox 是 Canbox 应用，需要先安装 [Canbox](https://canbox-io.github.io/canbox-pages/) 运行时。
 
 - **从应用仓库安装**：打开 Canbox 管理器的「应用仓库」，在目录中找到 EditBox 并下载，随后在「我的应用」中启动。
-- **离线包安装**：在 [GitHub Releases](https://github.com/canbox-io/cb-editbox/releases) 页面下载 canbox zip 安装包，在 Canbox 管理器中使用「导入 ZIP」安装。
+- **离线包安装**：在 [GitHub Releases](https://github.com/rexlevin/cb-editbox/releases) 页面下载 canbox zip 安装包，在 Canbox 管理器中使用「导入 ZIP」安装。
 
 ## 使用方法
 

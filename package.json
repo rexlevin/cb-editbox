@@ -8,6 +8,13 @@
     "author": "rexlevin",
     "license": "Apache-2.0",
     "homepage": "https://github.com/rexlevin/cb-editbox",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/rexlevin/cb-editbox.git"
+    },
+    "bugs": {
+        "url": "https://github.com/rexlevin/cb-editbox/issues"
+    },
     "main": "main.js",
     "logo": "public/logo.png",
     "keywords": [

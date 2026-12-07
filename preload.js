@@ -80,6 +80,7 @@ contextBridge.exposeInMainWorld('editbox', {
     pathForFile: (file) => webUtils.getPathForFile(file),
 
     performClose: () => ipcRenderer.invoke('editbox.performClose'),
+    closeHandlerReady: () => ipcRenderer.send('editbox.closeHandlerReady'),
     listFonts: () => ipcRenderer.invoke('editbox.listFonts'),
 
     onFileExternalChanged: (cb) => {

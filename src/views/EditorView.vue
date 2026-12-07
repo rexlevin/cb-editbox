@@ -419,6 +419,8 @@ onMounted(async () => {
     window.editbox.onRequestClose(() => {
         store.confirmClose({ fromRequestClose: true });
     });
+    // 退出可靠性：监听已注册，向主进程声明前端就绪
+    window.editbox.closeHandlerReady();
     window.editbox.onMenuAction(onMenuAction);
     window.editbox.onSettingApplied(onSettingApplied);
     window.addEventListener('keydown', onGlobalKeydown, true);

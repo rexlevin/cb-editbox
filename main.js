@@ -41,6 +41,8 @@ protocol.registerSchemesAsPrivileged([{
 
 let mainWindow = null;
 let forceClose = false;
+// 退出可靠性：前端是否已注册关闭确认监听
+let rendererExitReady = false;
 
 // ---------------------------------------------------------------------------
 // core 辅助
@@ -508,7 +510,14 @@ ipcMain.handle('editbox.zoomSet', (_e, factor) => {
     return clamped;
 });
 
-ipcMain.handle('editbox.performClose', () => {
+ipcMain.on('editbox.closeHandlerReady', (event) => {
+    if (mainWindow && event.sender === mainWindow.webContents) rendererExitReady = true;
+});
+
+ipcMain.handle('editbox.performClose', (event) => {
+    if (!mainWindow || mainWindow.isDestroyed() || event.sender !== mainWindow.webContents) {
+        return { ok: false };
+    }
     // 正常关闭：保留会话中仍引用的备份（未命名脏文档下次恢复），清理孤儿备份，写 cleanShutdown
     try {
         const sessionStore = getStore('session');
@@ -693,19 +702,35 @@ function createWindow() {
         if (isMainFrame && mainWindow && !mainWindow.isDestroyed()) mainWindow.show();
     });
 
+    // 退出可靠性：每次建窗都视为前端尚未就绪
+    rendererExitReady = false;
+    forceClose = false;
+    mainWindow.webContents.on('did-start-navigation', (_event, _url, isInPlace, isMainFrame) => {
+        if (isMainFrame && !isInPlace) rendererExitReady = false;
+    });
+    mainWindow.webContents.on('did-fail-load', (_event, _code, _desc, _url, isMainFrame) => {
+        if (isMainFrame) rendererExitReady = false;
+    });
+    mainWindow.webContents.on('render-process-gone', () => {
+        rendererExitReady = false;
+    });
+
     // 启动即标记"非正常关闭"：本进程内未走到 performClose 就消失 = 崩溃/被杀
     const sessionStore = getStore('session');
     sessionStore.set('cleanShutdown', false);
 
-    // 关闭拦截协议：有脏文档时渲染进程负责确认，确认后调 performClose
+    // 关闭拦截协议：前端就绪时由渲染进程确认，确认后调 performClose；
+    // 前端不可用（白屏 / 加载失败 / 崩溃）时直接放行，避免窗口无法关闭。
     mainWindow.on('close', (event) => {
-        if (!forceClose) {
-            event.preventDefault();
-            winStateStore.set('bounds', mainWindow.getBounds());
-            mainWindow.webContents.send('editbox.requestClose');
+        if (!mainWindow || mainWindow.isDestroyed()) return;
+        winStateStore.set('bounds', mainWindow.getBounds());
+        if (forceClose) return;
+        if (!rendererExitReady || mainWindow.webContents.isCrashed()) {
+            forceClose = true;
             return;
         }
-        winStateStore.set('bounds', mainWindow.getBounds());
+        event.preventDefault();
+        mainWindow.webContents.send('editbox.requestClose');
     });
 
     // 缩放快捷键已由原生菜单 accelerator（CmdOrCtrl+=/-/0）接管
@@ -889,7 +914,7 @@ function buildMenu() {
                 { label: M.closeOthers, click: sendAction('file.closeOthers') },
                 { label: M.closeAll, click: sendAction('file.closeAll') },
                 { type: 'separator' },
-                { label: M.exit, accelerator: 'CmdOrCtrl+Q', click: sendAction('file.exit') }
+                { label: M.exit, accelerator: 'CmdOrCtrl+Q', click: () => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.close(); } }
             ]
         },
         {

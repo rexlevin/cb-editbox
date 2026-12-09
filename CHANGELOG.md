@@ -4,6 +4,34 @@
 
 格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/)。
 
+## [0.1.3] - 2026-12-09
+
+### feat | 新功能 / Features
+
+编辑菜单新增行操作：复制行（Ctrl+D）、合并行（Ctrl+J）、拆分行、大小写转换、去尾随空白、整理空行与插入日期时间
+新增列选择（Alt+Shift+↑/↓）与改写模式（Insert 切换，状态栏显示 INS/OVR，输入法上屏同样按等长字符覆盖）
+设置页快捷键清单补充新增编辑命令的键位条目
+增加前端就绪标识，提升窗口关闭流程的可靠性
+新增 Windows 任务栏集成，修复固定到任务栏后图标异常的问题
+
+Add line operations to the Edit menu: duplicate line (Ctrl+D), join lines (Ctrl+J), split line, case conversion, trailing-whitespace trimming, blank-line compaction and date-time insertion
+Add column selection (Alt+Shift+↑/↓) and overwrite mode (Insert toggles INS/OVR in the status bar; IME commits overwrite equal-length characters as well)
+List the new editing commands and their key bindings in the Settings shortcut reference
+Add a frontend-ready flag to make the window close flow more reliable
+Add Windows taskbar integration and fix the abnormal icon after pinning
+
+### docs | 文档 / Documentation
+
+更新仓库地址及文档中的仓库链接
+
+Update the repository address and repository links in the documentation
+
+### style | 样式 / Styling
+
+TabBar 组件高度与行高改用 em 单位，实现等比缩放
+
+TabBar heights and line heights now use em units for proportional scaling
+
 ## [0.1.2] - 2026-11-30
 
 ### feat | 新功能 / Features

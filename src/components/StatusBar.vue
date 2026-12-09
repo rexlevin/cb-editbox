@@ -47,6 +47,7 @@
             </template>
         </el-dropdown>
         <span class="cell" v-if="tab && tab.dirty">{{ $t('status.unsaved') }}</span>
+        <span class="cell" v-if="tab">{{ tab.overwrite ? 'OVR' : 'INS' }}</span>
         <span class="spacer"></span>
         <span class="cell" v-if="tab">{{ languageLabel }}</span>
         <span class="cell">{{ zoomPercent }}%</span>

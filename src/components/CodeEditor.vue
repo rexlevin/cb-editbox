@@ -10,13 +10,15 @@ import {
     lineNumbers, highlightActiveLineGutter, highlightSpecialChars, drawSelection,
     dropCursor, rectangularSelection, crosshairCursor, highlightActiveLine
 } from '@codemirror/view';
-import { EditorState, Compartment, Prec } from '@codemirror/state';
+import { EditorState, Compartment, Prec, EditorSelection } from '@codemirror/state';
 import {
     indentWithTab, undo, redo, selectAll, insertNewline,
+    copyLineDown, splitLine,
     history, historyKeymap, defaultKeymap
 } from '@codemirror/commands';
 import {
-    openSearchPanel, search, searchPanelOpen, searchKeymap, highlightSelectionMatches
+    openSearchPanel, search, searchPanelOpen, searchKeymap, highlightSelectionMatches,
+    selectNextOccurrence
 } from '@codemirror/search';
 import {
     LanguageDescription, indentUnit,
@@ -91,6 +93,13 @@ let autoIndentEnabled = true;
 let showWhitespace = false;
 let showEol = false;
 let markdownPreview = true;
+// 改写模式标志：由标签的 overwrite 字段驱动
+let overwriteEnabled = false;
+// 输入法上屏的改写补偿：EditContext 路径下组合事务到达时 composed 状态仍为真，
+// 无法在事务内改写，改为组合结束后删除等长字符
+let imeOverwritePending = null;
+let imePollTimer = null;
+let imePollCount = 0;
 
 // 大文档阈值：超过任一项即关闭实时渲染并提示一次，避免装饰计算拖慢编辑
 const MARKDOWN_MAX_LINES = 5000;
@@ -381,6 +390,19 @@ onMounted(async () => {
                     run: (cm) => (autoIndentEnabled ? false : insertNewline(cm))
                 }
             ])),
+            // 行操作键位：Mod-d 覆盖 searchKeymap 的 selectNextOccurrence 与 defaultKeymap 的
+            // deleteCharForward，改为复制行；选中下一个匹配改绑 Mod-Shift-d；Mod-j 为新增合并行
+            Prec.high(keymap.of([
+                { key: 'Mod-d', run: () => { duplicateLineCmd(); return true; } },
+                { key: 'Mod-Shift-d', run: (cm) => selectNextOccurrence(cm) },
+                { key: 'Mod-j', run: () => { joinLinesCmd(); return true; } }
+            ])),
+            // 列选择：覆盖 defaultKeymap 的 Shift-Alt-ArrowUp/Down（复制行已改由 Ctrl+D 承担）
+            Prec.high(keymap.of([
+                { key: 'Alt-Shift-ArrowUp', run: () => { columnSelectCmd(-1); return true; } },
+                { key: 'Alt-Shift-ArrowDown', run: () => { columnSelectCmd(1); return true; } },
+                { key: 'Insert', run: () => { toggleOverwriteCmd(); return true; } }
+            ])),
             // 查找/替换面板固定在编辑器顶部（默认在底部）
             search({ top: true }),
             searchPanelDecorator,
@@ -409,6 +431,9 @@ onMounted(async () => {
             markdownComp.of([]),
             outlineComp.of(outlineInstalled ? outlineExtensions() : []),
             themeComp.of(dark ? oneDark : []),
+            // 改写模式：把「空光标处的输入」改写成替换后面的等长字符。
+            // 输入法组合进行中不拦截；组合结束事件会先把 composed 状态复位，随后提交的事务同样被改写
+            EditorState.transactionFilter.of(tr => overwriteFilter(tr)),
             EditorView.updateListener.of((update) => {
                 if (!update.docChanged && !update.selectionSet && !update.geometryChanged) return;
                 const line = update.state.doc.lineAt(update.state.selection.main.head);
@@ -484,6 +509,11 @@ watch(() => props.tab.language, () => {
 watch(() => props.tab.indentStyle, () => {
     applyIndent();
 });
+
+// 单文件改写模式变化（Insert 键或菜单切换）→ 同步到 inputHandler
+watch(() => props.tab.overwrite, (value) => {
+    overwriteEnabled = value === true;
+}, { immediate: true });
 
 // 暴露给菜单栏/设置窗口的命令
 function focusEditor() {
@@ -640,12 +670,312 @@ function pasteCmd() {
     if (view && !view.destroyed) { view.focus(); document.execCommand('paste'); }
 }
 
+// ---------- 行操作 ----------
+function duplicateLineCmd() {
+    if (!view || view.destroyed) return;
+    view.focus();
+    copyLineDown(view);
+}
+function splitLineCmd() {
+    if (!view || view.destroyed) return;
+    view.focus();
+    splitLine(view);
+}
+// 合并行：把选区覆盖的每一行与下一行合并；两侧都是非空白字符时补一个空格
+function joinLinesCmd() {
+    if (!view || view.destroyed) return;
+    view.focus();
+    const state = view.state;
+    const changes = [];
+    const seen = new Set();
+    for (const range of state.selection.ranges) {
+        const first = state.doc.lineAt(range.from).number;
+        const last = state.doc.lineAt(range.to).number;
+        for (let no = first; no <= last; no += 1) {
+            if (seen.has(no) || no >= state.doc.lines) continue;
+            seen.add(no);
+            const line = state.doc.line(no);
+            const next = state.doc.line(no + 1);
+            const prevChar = line.text.slice(-1);
+            const nextChar = next.text.slice(0, 1);
+            const needSpace = Boolean(prevChar) && Boolean(nextChar)
+                && !/\s/.test(prevChar) && !/\s/.test(nextChar);
+            changes.push({ from: line.to, to: next.from, insert: needSpace ? ' ' : '' });
+        }
+    }
+    if (changes.length === 0) return;
+    view.dispatch({ changes, userEvent: 'input.joinLines' });
+}
+// 大小写转换：有选区转选区，无选区转光标所在单词（[A-Za-z0-9_$]）
+function isWordChar(ch) {
+    return /[A-Za-z0-9_$]/.test(ch);
+}
+function wordRangeAt(state, pos) {
+    const line = state.doc.lineAt(pos);
+    const text = line.text;
+    let start = pos - line.from;
+    let end = start;
+    while (start > 0 && isWordChar(text[start - 1])) start -= 1;
+    while (end < text.length && isWordChar(text[end])) end += 1;
+    if (start === end) return null;
+    return { from: line.from + start, to: line.from + end };
+}
+function transformCaseCmd(mode) {
+    if (!view || view.destroyed) return;
+    view.focus();
+    const state = view.state;
+    const changes = [];
+    const seen = new Set();
+    for (const range of state.selection.ranges) {
+        let from = range.from;
+        let to = range.to;
+        if (from === to) {
+            const word = wordRangeAt(state, range.head);
+            if (!word) continue;
+            from = word.from;
+            to = word.to;
+        }
+        if (seen.has(from)) continue;
+        seen.add(from);
+        const text = state.doc.sliceString(from, to);
+        const next = mode === 'upper'
+            ? text.toUpperCase()
+            : mode === 'lower'
+                ? text.toLowerCase()
+                : text.toLowerCase().replace(/\b[A-Za-z]/g, ch => ch.toUpperCase());
+        if (next === text) continue;
+        changes.push({ from, to, insert: next });
+    }
+    if (changes.length === 0) return;
+    view.dispatch({ changes, userEvent: 'input.transformCase' });
+}
+// 文档级命令的作用范围：有选区按选区覆盖的整行，否则整篇
+function targetLineSpan(state) {
+    const sel = state.selection.main;
+    if (sel.empty) return { first: 1, last: state.doc.lines };
+    return {
+        first: state.doc.lineAt(sel.from).number,
+        last: state.doc.lineAt(sel.to).number
+    };
+}
+function trimTrailingWhitespaceCmd() {
+    if (!view || view.destroyed) return;
+    view.focus();
+    const state = view.state;
+    const { first, last } = targetLineSpan(state);
+    const changes = [];
+    for (let no = first; no <= last; no += 1) {
+        const line = state.doc.line(no);
+        const matched = /[ \t]+$/.exec(line.text);
+        if (!matched) continue;
+        changes.push({ from: line.from + matched.index, to: line.to });
+    }
+    if (changes.length === 0) return;
+    view.dispatch({ changes, userEvent: 'input.trimTrailingWhitespace' });
+}
+// 整理空行：连续空行压缩为一行；整篇模式下文末多余空行一并删除（只留一个结尾换行）
+function removeBlankLinesCmd() {
+    if (!view || view.destroyed) return;
+    view.focus();
+    const state = view.state;
+    const { first, last } = targetLineSpan(state);
+    const targets = new Set();
+    let blankRun = 0;
+    for (let no = first; no <= last; no += 1) {
+        const line = state.doc.line(no);
+        if (line.text.trim() !== '') {
+            blankRun = 0;
+            continue;
+        }
+        blankRun += 1;
+        if (blankRun >= 2) targets.add(no);
+    }
+    const changes = Array.from(targets)
+        .filter(no => no > 1)
+        .sort((a, b) => a - b)
+        .map((no) => {
+            const line = state.doc.line(no);
+            return { from: line.from - 1, to: line.to };
+        });
+    if (changes.length === 0) return;
+    view.dispatch({ changes, userEvent: 'input.removeBlankLines' });
+}
+function insertDateTimeCmd() {
+    if (!view || view.destroyed) return;
+    view.focus();
+    const now = new Date();
+    const pad = n => String(n).padStart(2, '0');
+    const text = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} `
+        + `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+    view.dispatch({ ...view.state.replaceSelection(text), userEvent: 'input.insertDateTime' });
+}
+
+// 列选择：空光标时向相邻行同列追加光标；已有横向选区时把相同列范围复制到相邻行
+function columnSelectCmd(dir) {
+    if (!view || view.destroyed) return;
+    view.focus();
+    const state = view.state;
+    const ranges = state.selection.ranges.slice();
+    let extreme = ranges[0];
+    for (const range of ranges) {
+        const lineNo = state.doc.lineAt(range.head).number;
+        const extremeNo = state.doc.lineAt(extreme.head).number;
+        if (dir > 0 ? lineNo > extremeNo : lineNo < extremeNo) extreme = range;
+    }
+    const baseLine = state.doc.lineAt(extreme.head);
+    const headCol = extreme.head - baseLine.from;
+    const singleLine = state.doc.lineAt(extreme.from).number === baseLine.number;
+    const fromCol = singleLine ? Math.min(extreme.from, extreme.head) - baseLine.from : headCol;
+    const toCol = singleLine ? Math.max(extreme.from, extreme.head) - baseLine.from : headCol;
+    const targetNo = baseLine.number + dir;
+    if (targetNo < 1 || targetNo > state.doc.lines) return;
+    const target = state.doc.line(targetNo);
+    const addedFrom = target.from + Math.min(fromCol, target.length);
+    const addedTo = target.from + Math.min(toCol, target.length);
+    ranges.push(EditorSelection.range(addedFrom, addedTo));
+    view.dispatch({
+        selection: EditorSelection.create(ranges, ranges.length - 1),
+        scrollIntoView: true
+    });
+}
+
+// 记录本次组合的上屏长度，待组合结束后按上屏字数删除后面的字符
+function scheduleImeOverwrite(tr) {
+    if (!tr.docChanged || !tr.isUserEvent('input.type')) return;
+    if (!tr.startState.selection.main.empty) return;
+    // 组合首个事务时记录起点，后续增量事务只更新终点与长度
+    if (!imeOverwritePending) {
+        imeOverwritePending = { startDocLen: tr.startState.doc.length, head: 0, inserted: 0, docLen: 0 };
+    }
+    const inserted = tr.newDoc.length - imeOverwritePending.startDocLen;
+    imeOverwritePending.head = tr.newSelection.main.head;
+    imeOverwritePending.inserted = inserted;
+    imeOverwritePending.docLen = tr.newDoc.length;
+    if (inserted <= 0) {
+        imeOverwritePending = null;
+        return;
+    }
+    clearTimeout(imePollTimer);
+    imePollCount = 0;
+    imePollTimer = setTimeout(imePoll, 0);
+}
+
+// 组合结束事件与最后一次组合事务不在同一个任务里，轮询等待 composed 状态复位
+function imePoll() {
+    if (!imeOverwritePending) return;
+    if (!overwriteEnabled || !view || view.destroyed) {
+        imeOverwritePending = null;
+        return;
+    }
+    if (view.composing) {
+        imePollCount += 1;
+        if (imePollCount <= 40) {
+            imePollTimer = setTimeout(imePoll, 25);
+        } else {
+            // 长时间不结束视为残余状态，清掉待办，避免误删
+            imeOverwritePending = null;
+        }
+        return;
+    }
+    applyImeOverwrite();
+}
+
+function applyImeOverwrite() {
+    const pending = imeOverwritePending;
+    if (!pending) return;
+    if (!overwriteEnabled || !view || view.destroyed) {
+        imeOverwritePending = null;
+        return;
+    }
+    // 组合仍在进行：保留待办，等下一次组合事务重新计时
+    if (view.composing) return;
+    imeOverwritePending = null;
+    const state = view.state;
+    if (state.doc.length !== pending.docLen) return;
+    const sel = state.selection.main;
+    if (!sel.empty || sel.head !== pending.head) return;
+    const line = state.doc.lineAt(sel.head);
+    let end = sel.head;
+    let remaining = pending.inserted;
+    while (remaining > 0 && end < line.to) {
+        const ch = state.doc.sliceString(end, Math.min(end + 1, line.to));
+        const step = /[\uD800-\uDBFF]/.test(ch) ? 2 : 1;
+        end = Math.min(end + step, line.to);
+        remaining -= step;
+    }
+    if (end === sel.head) return;
+    view.dispatch({ changes: { from: sel.head, to: end }, userEvent: 'input.type.compose' });
+}
+
+// 改写过滤器：仅处理「无选区时的输入事件」，把插入改写成替换后面的等长字符
+function overwriteFilter(tr) {
+    if (!overwriteEnabled) return tr;
+    // 组合事务（含组合结束时的预编辑替换）一律放行，交给补偿逻辑按上屏长度删除
+    if (tr.isUserEvent('input.type.compose') || (view && view.composing)) {
+        // 输入法组合事务：先行放行，待组合结束后补偿删除
+        scheduleImeOverwrite(tr);
+        return tr;
+    }
+    if (!tr.isUserEvent('input.type')) return tr;
+    if (!tr.docChanged) return tr;
+    const before = tr.startState;
+    if (before.selection.ranges.some(range => !range.empty)) return tr;
+    const changes = [];
+    let valid = true;
+    let lastFrom = -1;
+    tr.changes.iterChanges((fromA, toA, fromB, toB, inserted) => {
+        if (!valid) return;
+        if (fromA !== toA || inserted.length === 0) { valid = false; return; }
+        if (fromA === lastFrom) { valid = false; return; }
+        if (!before.selection.ranges.some(range => range.head === fromA)) { valid = false; return; }
+        lastFrom = fromA;
+        const line = before.doc.lineAt(fromA);
+        let end = fromA;
+        let remaining = inserted.length;
+        while (remaining > 0 && end < line.to) {
+            const ch = before.doc.sliceString(end, Math.min(end + 1, line.to));
+            const step = /[\uD800-\uDBFF]/.test(ch) ? 2 : 1;
+            end = Math.min(end + step, line.to);
+            remaining -= step;
+        }
+        changes.push({ from: fromA, to: end, insert: inserted.toString() });
+    });
+    if (!valid || changes.length === 0) return tr;
+    // 已在事务内完成改写，取消可能残留的输入法补偿
+    imeOverwritePending = null;
+    // 光标落在新插入文字的末尾：按改动逐个累加位移，避免落在被替换字符之前
+    const heads = before.selection.ranges.map((range) => {
+        let shift = 0;
+        for (const change of changes) {
+            if (change.from > range.head) break;
+            if (change.from === range.head) return change.from + shift + change.insert.length;
+            shift += change.insert.length - (change.to - change.from);
+        }
+        return range.head + shift;
+    });
+    return {
+        changes,
+        selection: EditorSelection.create(heads.map(head => EditorSelection.cursor(head)), before.selection.mainIndex),
+        userEvent: 'input.type'
+    };
+}
+
+function toggleOverwriteCmd() {
+    if (!view || view.destroyed) return;
+    view.focus();
+    store.toggleTabOverwrite(props.tab.id);
+}
+
 defineExpose({
     focusEditor, setLanguage, setWordWrap, setLineNumbers, setTabSize,
     setDefaultIndentStyle, setAutoIndent,
     setShowWhitespace, setShowEol, setShowMinimap, setShowOutline, setMarkdownPreview,
     setEditorFont, setAppTheme,
     spacesToTabs, tabsToSpaces,
+    duplicateLine: duplicateLineCmd, joinLines: joinLinesCmd, splitLine: splitLineCmd,
+    transformCase: transformCaseCmd, trimTrailingWhitespace: trimTrailingWhitespaceCmd,
+    removeBlankLines: removeBlankLinesCmd, insertDateTime: insertDateTimeCmd,
+    toggleOverwrite: toggleOverwriteCmd,
     undoCmd, redoCmd, selectAllCmd, openFind, openReplace, cutCmd, copyCmd, pasteCmd
 });
 

@@ -292,8 +292,8 @@ export const useEditorStore = defineStore('editor', {
 
         pushTab(fields) {
             _tabSeq += 1;
-            // indentStyle 为单文件缩进覆盖；null 表示跟随全局默认设置
-            const tab = { id: _tabSeq, docRev: 0, indentStyle: null, ...fields };
+            // indentStyle 为单文件缩进覆盖；overwrite 为单文件改写模式状态
+            const tab = { id: _tabSeq, docRev: 0, indentStyle: null, overwrite: false, ...fields };
             this.tabs.push(tab);
             return tab;
         },
@@ -495,6 +495,14 @@ export const useEditorStore = defineStore('editor', {
             this.persistSession();
         },
 
+        // ---------- 改写模式（仅当前会话内按标签保持，不随会话持久化） ----------
+        toggleTabOverwrite(tabId) {
+            const tab = this.tabs.find(t => t.id === tabId);
+            if (!tab) return false;
+            tab.overwrite = !tab.overwrite;
+            return tab.overwrite;
+        },
+
         // ---------- EOL 转换 ----------
         setTabEol(tabId, eol) {
             const tab = this.tabs.find(t => t.id === tabId);
@@ -644,7 +652,8 @@ export const useEditorStore = defineStore('editor', {
                 }
                 // 未命名脏文档保持 dirty + backupId，随会话持久化，下次恢复
                 try {
-                    this.persistSession();
+                    // 关闭窗口前必须等会话写盘完成，否则最后一次状态变更（如改写模式）会随 IPC 丢失
+                    await this.persistSession();
                 } catch (persistError) {
                     // 会话持久化失败不应阻塞窗口关闭
                     console.error('[cb-editbox] 会话持久化失败:', persistError.message);
@@ -768,7 +777,7 @@ export const useEditorStore = defineStore('editor', {
                 workspaceRoot: this.contextRoot(this.contextKey),
                 contexts
             }));
-            window.editbox.sessionUpdate(payload).catch(() => { /* 持久化失败不阻塞编辑 */ });
+            return window.editbox.sessionUpdate(payload).catch(() => { /* 持久化失败不阻塞编辑 */ });
         }
     }
 });

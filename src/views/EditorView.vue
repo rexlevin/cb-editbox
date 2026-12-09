@@ -186,6 +186,36 @@ async function onMenuAction(action, payload) {
         case 'edit.tabsToSpaces':
             activeEditorApi.value?.tabsToSpaces();
             break;
+        case 'edit.duplicateLine':
+            activeEditorApi.value?.duplicateLine();
+            break;
+        case 'edit.joinLines':
+            activeEditorApi.value?.joinLines();
+            break;
+        case 'edit.splitLine':
+            activeEditorApi.value?.splitLine();
+            break;
+        case 'edit.toUpperCase':
+            activeEditorApi.value?.transformCase('upper');
+            break;
+        case 'edit.toLowerCase':
+            activeEditorApi.value?.transformCase('lower');
+            break;
+        case 'edit.titleCase':
+            activeEditorApi.value?.transformCase('title');
+            break;
+        case 'edit.trimTrailingWhitespace':
+            activeEditorApi.value?.trimTrailingWhitespace();
+            break;
+        case 'edit.removeBlankLines':
+            activeEditorApi.value?.removeBlankLines();
+            break;
+        case 'edit.insertDateTime':
+            activeEditorApi.value?.insertDateTime();
+            break;
+        case 'edit.toggleOverwrite':
+            activeEditorApi.value?.toggleOverwrite();
+            break;
         case 'search.find':
             activeEditorApi.value?.openFind();
             break;

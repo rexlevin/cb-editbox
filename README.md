@@ -66,6 +66,7 @@ A standalone settings window for language, appearance, fonts, keyboard shortcuts
 - **External change watching** — files modified on disk reload automatically when untouched, and prompt for conflict resolution when you have unsaved edits; if a file is deleted externally, you can keep the buffer or close the tab.
 - **Safe close** — closing a tab or window with unsaved changes offers Save / Don't Save / Cancel.
 - **Large files** — files larger than 10 MB are refused instead of opened, keeping the editor responsive.
+- **Line operations** — `Ctrl + D` duplicates the current line and `Ctrl + J` joins it with the next one; the Edit > Line Operations menu adds split line, case conversion (uppercase / lowercase / title case), trailing-whitespace trimming, blank-line compaction and date-time insertion. `Insert` toggles overwrite mode, with `INS` / `OVR` shown in the status bar.
 - **Display options** — word-wrap, line-number, whitespace, line-ending and minimap toggles, tab width (2 / 4 / 8), default indent style (spaces / tabs), auto-indent switch, and spaces-to-tabs / tabs-to-spaces conversion, adjustable interface and editor fonts, and light / dark / system themes (the editor theme follows automatically).
 - **Interface zoom** — Ctrl + mouse wheel or `Ctrl + =` / `Ctrl + -` / `Ctrl + 0`; the zoom level, window size and position are remembered across restarts.
 - **Internationalization** — Simplified Chinese and English.
@@ -115,6 +116,11 @@ EditBox is a Canbox app and requires the [Canbox](https://canbox-io.github.io/ca
 | `Ctrl + K`, then `M`                       | Quick language picker         |
 | `Ctrl + K`, then `O`                       | Toggle Markdown outline       |
 | `Ctrl + /`                                 | Toggle line comment           |
+| `Ctrl + D`                                 | Duplicate line                |
+| `Ctrl + J`                                 | Join lines                    |
+| `Ctrl + Shift + D`                         | Select next occurrence        |
+| `Alt + Shift + ↑` / `Alt + Shift + ↓`      | Extend column selection       |
+| `Insert`                                   | Toggle insert / overwrite mode |
 | `Alt + A`                                  | Toggle block comment          |
 | `Alt + ↑` / `Alt + ↓`                      | Move line up / down           |
 | `Ctrl + Alt + ↑` / `Ctrl + Alt + ↓`        | Add cursor above / below      |

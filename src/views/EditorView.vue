@@ -326,6 +326,7 @@ function onSettingApplied(key, value) {
     else if (key === 'statusFontSize') document.documentElement.style.setProperty('--status-font-size', value);
     else if (key === 'explorerFontSize') workspace.explorerFontSize = parseInt(value) || 13;
     else if (key === 'localeMode') {
+        localStorage.setItem('editbox-locale-mode', value);
         locale.value = value === 'system'
             ? (navigator.language.startsWith('zh') ? 'zh-CN' : 'en-US')
             : value;
@@ -452,6 +453,7 @@ onMounted(async () => {
         store.tabSize = [2, 4, 8].includes(Number(s.tabSize)) ? Number(s.tabSize) : 4;
         store.defaultIndentStyle = s.indentStyle === 'tabs' ? 'tabs' : 'spaces';
         const mode = s.localeMode || localStorage.getItem('editbox-locale-mode') || 'system';
+        localStorage.setItem('editbox-locale-mode', mode);
         locale.value = mode === 'system'
             ? (navigator.language.startsWith('zh') ? 'zh-CN' : 'en-US')
             : mode;

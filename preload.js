@@ -25,7 +25,11 @@ const path = require('path');
 const pkg = require(path.join(__dirname, 'package.json'));
 
 window.addEventListener('DOMContentLoaded', () => {
-    document.title = pkg.displayName + ' - v' + pkg.version;
+    // 设置窗口标题由主进程创建时按语言指定、并由 SettingsView 随语言更新；
+    // 此处不能写入，否则会在 Vue 挂载后覆盖成英文
+    if (!window.location.hash.startsWith('#/settings')) {
+        document.title = pkg.displayName + ' - v' + pkg.version;
+    }
 });
 
 contextBridge.exposeInMainWorld('editbox', {

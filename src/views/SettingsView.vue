@@ -180,12 +180,17 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Monitor, EditPen, Key, InfoFilled } from '@element-plus/icons-vue';
 import { useI18n } from 'vue-i18n';
 import logoUrl from '../../logo.png';
 
 const { t, locale } = useI18n();
+
+// 设置窗口标题：EditBox - 设置 / Settings（随语言切换）
+watch(locale, () => {
+    document.title = `EditBox - ${t('menu.settings')}`;
+}, { immediate: true });
 
 const version = (typeof __APP_VERSION__ !== 'undefined') ? __APP_VERSION__ : '0.0.1';
 
@@ -274,6 +279,7 @@ function persist(key, value) {
 
 function changeLocale(mode) {
     localeMode.value = mode;
+    localStorage.setItem('editbox-locale-mode', mode);
     persist('localeMode', mode);
     locale.value = mode === 'system'
         ? (navigator.language.startsWith('zh') ? 'zh-CN' : 'en-US')
@@ -399,6 +405,7 @@ onMounted(async () => {
         applyUiFontSize(uiFontSize.value);
         // 应用语言
         const mode = localeMode.value;
+        localStorage.setItem('editbox-locale-mode', mode);
         locale.value = mode === 'system'
             ? (navigator.language.startsWith('zh') ? 'zh-CN' : 'en-US')
             : mode;

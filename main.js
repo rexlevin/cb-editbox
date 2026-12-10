@@ -589,10 +589,12 @@ function createSettingsWindow() {
         height: 520,
         minWidth: 560,
         minHeight: 420,
-        title: 'EditBox - Settings',
+        title: `EditBox - ${resolveLocale() === 'zh-CN' ? '设置' : 'Settings'}`,
         icon: path.join(__dirname, 'public', 'logo.png'),
         parent: mainWindow || undefined,
         autoHideMenuBar: true,
+        // 首帧渲染完成后再显示，避免先闪出英文标题/空白内容
+        show: false,
         webPreferences: {
             preload: path.join(__dirname, 'preload.js'),
             contextIsolation: true,
@@ -609,6 +611,13 @@ function createSettingsWindow() {
     } else {
         settingsWindow.loadFile(path.join(__dirname, 'build', 'index.html'), { hash: '/settings' });
     }
+    settingsWindow.once('ready-to-show', () => {
+        if (settingsWindow && !settingsWindow.isDestroyed()) settingsWindow.show();
+    });
+    // 兜底：加载失败时也要显示窗口，避免设置入口点了没反应
+    settingsWindow.webContents.on('did-fail-load', (_event, _code, _desc, _url, isMainFrame) => {
+        if (isMainFrame && settingsWindow && !settingsWindow.isDestroyed()) settingsWindow.show();
+    });
     settingsWindow.on('closed', () => { settingsWindow = null; });
 }
 

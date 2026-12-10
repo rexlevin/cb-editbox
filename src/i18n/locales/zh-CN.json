@@ -246,5 +246,10 @@
     "about": {
         "title": "关于 EditBox",
         "body": "EditBox — 轻量桌面文本编辑器\n基于 CodeMirror 6 + Vue 3\n版本 {version}"
+    },
+    "whatsNew": {
+        "title": "更新内容",
+        "subtitle": "当前版本 v{version}，以下是本次升级带来的变化",
+        "dismiss": "知道了"
     }
 }

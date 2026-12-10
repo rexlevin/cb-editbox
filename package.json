@@ -71,6 +71,7 @@
             "icons/**/*",
             "build/**/*",
             "public/**/*",
+            "CHANGELOG.md",
             "package.json"
         ],
         "linux": {

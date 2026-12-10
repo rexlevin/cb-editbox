@@ -50,6 +50,8 @@
 
         <ProjectPicker :visible="projectPickerVisible" :mode="projectPickerMode"
                        @close="projectPickerVisible = false" @run="onPickerRun" />
+
+        <WhatsNewDialog v-if="whatsNew" :payload="whatsNew" @close="whatsNew = null" />
     </div>
 </template>
 
@@ -66,12 +68,14 @@ import LanguagePicker from '@/components/LanguagePicker.vue';
 import FileTree from '@/components/FileTree.vue';
 import ActivityBar from '@/components/ActivityBar.vue';
 import ProjectPicker from '@/components/ProjectPicker.vue';
+import WhatsNewDialog from '@/components/WhatsNewDialog.vue';
 
 const { t, locale } = useI18n();
 const store = useEditorStore();
 const workspace = useWorkspaceStore();
 const projectPickerVisible = ref(false);
 const projectPickerMode = ref('project');
+const whatsNew = ref(null);
 const appVersion = (typeof __APP_VERSION__ !== 'undefined') ? __APP_VERSION__ : '';
 const conflictTab = computed(() => store.tabs.find(tab => tab.externalConflict) || null);
 
@@ -424,6 +428,15 @@ async function onPickerRun(action, payload) {
     await onMenuAction(action, payload);
 }
 
+// 升级后首次启动展示「更新内容」；版本判定与已读记录由 canbox-core 负责
+async function checkWhatsNew() {
+    if (!window.editbox.whatsNew) return;
+    try {
+        const result = await window.editbox.whatsNew.check();
+        if (result && result.success && result.show) whatsNew.value = result;
+    } catch (e) { /* 非核心功能，失败静默降级 */ }
+}
+
 onMounted(async () => {
     // 应用已保存的 UI 设置
     try {
@@ -465,6 +478,7 @@ onMounted(async () => {
     store.bindFileDeleted();
     updateTitle();
     focusActiveEditor();
+    checkWhatsNew();
 });
 
 onUnmounted(() => {

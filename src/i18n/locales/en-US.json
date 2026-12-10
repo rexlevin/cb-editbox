@@ -246,5 +246,10 @@
     "about": {
         "title": "About EditBox",
         "body": "EditBox — Lightweight Desktop Text Editor\nPowered by CodeMirror 6 + Vue 3\nVersion {version}"
+    },
+    "whatsNew": {
+        "title": "What's New",
+        "subtitle": "You are now running v{version}. Here is what changed in this update.",
+        "dismiss": "Got it"
     }
 }

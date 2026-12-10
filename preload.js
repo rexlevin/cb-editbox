@@ -18,6 +18,7 @@
  *   - pathForFile(file)  拖拽文件 → 绝对路径（Electron 32+ 移除 File.path）
  *   - onFileExternalChanged(cb) / onFileDeleted(cb) / onRequestClose(cb) / onZoomChanged(cb)
  *   - storeGet(name, key) / storeSet(name, key, value)  canbox-core 通用键值
+ *   - whatsNew.check(options) / whatsNew.ack(version) — 更新内容（canbox-core 提供）
  */
 const { contextBridge, ipcRenderer, webFrame, webUtils } = require('electron');
 const path = require('path');
@@ -109,5 +110,10 @@ contextBridge.exposeInMainWorld('editbox', {
     },
 
     storeGet: (name, key) => ipcRenderer.invoke('canbox.store.get', name, key),
-    storeSet: (name, key, value) => ipcRenderer.invoke('canbox.store.set', name, key, value)
+    storeSet: (name, key, value) => ipcRenderer.invoke('canbox.store.set', name, key, value),
+
+    whatsNew: {
+        check: (options) => ipcRenderer.invoke('canbox.whatsNew.check', options),
+        ack: (version) => ipcRenderer.invoke('canbox.whatsNew.ack', version)
+    }
 });

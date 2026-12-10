@@ -5,5 +5,7 @@
     },
     "type": "native",
     "webApp": null,
-    "category": "utility"
+    "category": "utility",
+    "minCoreVersion": "0.1.6",
+    "requires": { "whatsNew": true }
 }

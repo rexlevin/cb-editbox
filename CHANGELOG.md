@@ -4,6 +4,30 @@
 
 格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/)。
 
+## [0.1.4] - 2026-12-10
+
+### feat | 新功能 / Features
+
+升级后首次启动展示「更新内容」弹窗，内容取自 CHANGELOG 并支持中英双语
+首次安装不弹窗打扰，已读版本记录在本地，最多展示 3 个版本段落
+
+Show a "What's New" dialog on the first launch after an update, sourced from CHANGELOG with bilingual content
+Stay silent on first install, remember the last seen version locally, and show at most 3 version sections
+
+### fix | 问题修复 / Bug Fixes
+
+修复设置窗口标题显示为版本号的问题，现按语言显示「EditBox - 设置 / Settings」
+修复切换语言后设置窗口标题不更新的问题，并补齐语言设置的本地镜像，避免窗口首次显示时语言闪烁
+
+Fix the Settings window title showing the app version instead of "EditBox - Settings / 设置"
+Refresh the Settings window title when switching languages and mirror the language setting locally to avoid a first-frame language flicker
+
+### build | 构建 / Build
+
+版本号提升至 0.1.4
+
+Bump version to 0.1.4
+
 ## [0.1.3] - 2026-12-09
 
 ### feat | 新功能 / Features

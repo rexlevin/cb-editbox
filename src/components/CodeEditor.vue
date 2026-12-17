@@ -38,8 +38,7 @@ import { minimap, refreshMinimap } from './minimap';
 import { outline } from './outline';
 
 // basicSetup 的自定义等价版本：去掉 lintKeymap
-// （其 Mod-Shift-m 会打开空诊断面板 "No diagnostics"，与 Markdown 实时渲染快捷键冲突；
-//   且该绑定会吞掉按键，导致原生菜单加速键失效），其余基础能力保持一致
+// （本应用没有诊断面板，该键位会吞掉按键并打开空的 "No diagnostics" 面板），其余基础能力保持一致
 const editorSetup = [
     lineNumbers(),
     highlightActiveLineGutter(),
@@ -408,10 +407,10 @@ onMounted(async () => {
             searchPanelDecorator,
             keymap.of([
                 {
-                    // Ctrl+Shift+M：切换 Markdown 实时渲染。
+                    // Ctrl+Shift+V：切换 Markdown 实时渲染（对齐 VS Code 的 Markdown: Open Preview）。
                     // CodeMirror 处理按键时会 preventDefault，原生菜单加速键收不到，
                     // 因此这里直接转发给主进程，由主进程持久化设置并广播给所有编辑器
-                    key: 'Mod-Shift-m',
+                    key: 'Mod-Shift-v',
                     run: () => {
                         if (window.editbox && window.editbox.toggleMarkdownPreview) {
                             window.editbox.toggleMarkdownPreview();

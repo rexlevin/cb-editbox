@@ -1034,7 +1034,7 @@ function buildMenu() {
                     // 快捷键由渲染进程的编辑器键位处理：
                     // CodeMirror 会 preventDefault，原生菜单加速键永远收不到，
                     // 因此这里不注册 accelerator，仅把快捷键显示在菜单文案里
-                    label: `${M.markdownPreview}  ${process.platform === 'darwin' ? 'Cmd+Shift+M' : 'Ctrl+Shift+M'}`,
+                    label: `${M.markdownPreview}  ${process.platform === 'darwin' ? 'Cmd+Shift+V' : 'Ctrl+Shift+V'}`,
                     type: 'checkbox', checked: markdownPreview,
                     click: (item) => setMarkdownPreview(item.checked, false)
                 }

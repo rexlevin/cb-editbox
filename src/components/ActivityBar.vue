@@ -9,7 +9,7 @@
                 class="ab-item"
                 :class="{ active: explorerActive }"
                 :aria-label="$t('workspace.explorer')"
-                @click="toggleExplorer"
+                @click="showExplorer"
             >
                 <el-icon><FolderOpened /></el-icon>
             </button>
@@ -25,8 +25,9 @@ import { useWorkspaceStore } from '@/stores/workspace';
 const workspace = useWorkspaceStore();
 const explorerActive = computed(() => Boolean(workspace.meta) && workspace.sidebarVisible);
 
-async function toggleExplorer() {
-    await workspace.setSidebarVisible(!workspace.sidebarVisible);
+// 对齐 VS Code：点击活动栏图标只显示/聚焦文件浏览器，不隐藏（隐藏用 Ctrl+B 或视图菜单）
+async function showExplorer() {
+    await workspace.setSidebarVisible(true);
 }
 </script>
 

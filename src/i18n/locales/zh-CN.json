@@ -48,7 +48,7 @@
         "closeFindPanel": "关闭查找/替换面板",
         "openFolder": "打开文件夹",
         "toggleSidebar": "显示/隐藏主侧栏",
-        "showExplorer": "显示/隐藏文件浏览器",
+        "showExplorer": "显示文件浏览器",
         "openProject": "打开项目",
         "openFile": "打开文件",
         "saveProject": "保存项目",

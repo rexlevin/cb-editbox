@@ -284,7 +284,8 @@ async function onMenuAction(action, payload) {
             await workspace.setSidebarVisible(payload);
             break;
         case 'view.explorer':
-            await workspace.setSidebarVisible(!workspace.sidebarVisible);
+            // 对齐 VS Code 的 Focus Explorer 语义：只显示、不隐藏（隐藏侧栏用 Ctrl+B）
+            await workspace.setSidebarVisible(true);
             break;
         case 'options.settings':
             window.editbox.openSettings();

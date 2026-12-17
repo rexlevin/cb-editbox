@@ -31,12 +31,8 @@
                  :class="{ active: row.type === 'file' && row.path === activePath }"
                  :style="{ paddingLeft: (10 + row.depth * 14) + 'px' }"
                  @click="onRowClick(row)">
-                <span v-if="row.type === 'dir'" class="ft-icon ft-dir-icon" :style="{ color: row.icon.color }">
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                        <path fill="currentColor" :d="row.expanded ? FOLDER_OPEN_PATH : FOLDER_CLOSED_PATH" />
-                    </svg>
-                </span>
-                <span v-else class="ft-file-icon" :style="{ color: row.icon.color }">{{ row.icon.label }}</span>
+                <img v-if="row.type === 'dir'" class="ft-icon" :src="row.icon.url" alt="" draggable="false" />
+                <img v-else class="ft-file-icon" :src="row.icon.url" alt="" draggable="false" />
                 <span class="ft-label" :title="row.path">{{ row.name }}</span>
                 <span v-if="row.type === 'file' && row.opened" class="ft-dot" :class="{ dirty: row.dirty }"></span>
             </div>
@@ -112,10 +108,6 @@ function buildTree(files) {
     return toArray(root);
 }
 
-const FOLDER_CLOSED_PATH = 'M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-2z';
-// Material Design 的 folder-open 路径：展开时显示打开的文件夹
-const FOLDER_OPEN_PATH = 'M19,20H4C2.9,20 2,19.1 2,18V6C2,4.9 2.9,4 4,4H10L12,6H19C20.1,6 21,6.9 21,8H21L4,8V18L6.4,10H23.5L21.1,18.3C20.8,19.3 19.9,20 19,20Z';
-
 const tree = computed(() => buildTree(workspace.files));
 
 const rows = computed(() => {
@@ -133,7 +125,7 @@ const rows = computed(() => {
                 expanded: open,
                 opened: node.type === 'file' && openedPaths.value.has(node.path),
                 dirty: node.type === 'file' && dirtyPaths.value.has(node.path),
-                icon: node.type === 'file' ? resolveFileIcon(node.name) : resolveFolderIcon(node.name)
+                icon: node.type === 'file' ? resolveFileIcon(node.name) : resolveFolderIcon(node.name, open)
             });
             if (open) walk(node.children, depth + 1);
         }
@@ -235,29 +227,14 @@ async function closeWorkspace() {
     background: var(--el-color-primary-light-9);
     color: var(--el-color-primary);
 }
-.ft-icon {
-    flex: none;
-    font-size: 1.08em;
-    color: var(--el-text-color-secondary);
-}
-.ft-dir-icon {
-    display: flex;
-    align-items: center;
-    color: #90A4AE;
-}
-.ft-dir-icon svg {
-    width: 1.15em;
-    height: 1.15em;
-}
+.ft-icon,
 .ft-file-icon {
     flex: none;
-    width: 1.4em;
-    text-align: center;
-    font-size: 0.72em;
-    font-weight: 700;
-    letter-spacing: 0;
-    font-family: var(--el-font-family);
-    line-height: 1;
+    width: 1.15em;
+    height: 1.15em;
+    object-fit: contain;
+    user-select: none;
+    -webkit-user-drag: none;
 }
 .ft-label {
     flex: 1;

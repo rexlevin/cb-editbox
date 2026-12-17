@@ -76,8 +76,8 @@
     },
     "outline": {
         "title": "大纲",
-        "expand": "展开大纲（Ctrl+K, O）",
-        "collapse": "收起大纲（Ctrl+K, O）",
+        "expand": "展开大纲",
+        "collapse": "收起大纲",
         "empty": "暂无标题"
     },
     "picker": {

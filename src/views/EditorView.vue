@@ -387,7 +387,7 @@ function startSidebarResize(event) {
 }
 
 // ---------------------------------------------------------------------------
-// 快捷键：Ctrl+K 和弦（第二个键不再按 Ctrl）
+// 快捷键：Ctrl+K 和弦（F/W 第二个键不按 Ctrl；O 为 Ctrl+K, Ctrl+O，对齐 VS Code）
 // 注：Ctrl+P（快速打开文件 + > / : / @ 前缀模式）由 docs/cb-editbox-quick-open-design.md
 // 单独实现，此处不接管 Ctrl+P
 // ---------------------------------------------------------------------------
@@ -413,7 +413,8 @@ function onGlobalKeydown(event) {
     }
     resetChord();
     if (event.altKey || event.shiftKey) return;
-    // Ctrl+K 之后按 F（不带修饰键）：关闭工作区；W: 全部关闭；M / O 由 LanguagePicker 处理
+    // Ctrl+K 之后：F 关闭工作区；W 全部关闭（第二个键不带 Ctrl）；
+    // Ctrl+O 打开文件夹（对齐 VS Code File > Open Folder 的 Ctrl+K, Ctrl+O）；M 由 LanguagePicker 处理
     if (key === 'f') {
         event.preventDefault();
         workspace.close();
@@ -421,6 +422,10 @@ function onGlobalKeydown(event) {
         // 全部关闭（VS Code 风格 Ctrl+K, W；第二个键不再按 Ctrl）
         event.preventDefault();
         store.closeAll();
+    } else if (key === 'o' && mod) {
+        // 打开文件夹（Electron 菜单 accelerator 不支持序列键，和弦在渲染进程处理）
+        event.preventDefault();
+        onMenuAction('workspace.openFolder');
     }
 }
 

@@ -232,7 +232,7 @@ const explorerFontSizeNum = computed(() => Number(explorerFontSize.value) || 13)
 const shortcuts = computed(() => [
     { key: 'new', keys: ['Ctrl', 'N'], label: 'act.new' },
     { key: 'open', keys: ['Ctrl', 'O'], label: 'act.open' },
-    { key: 'openFolder', keys: ['Ctrl', 'Shift', 'O'], label: 'act.openFolder' },
+    { key: 'openFolder', keys: ['Ctrl+K', 'Ctrl+O'], label: 'act.openFolder' },
     { key: 'closeWorkspaceChord', keys: ['Ctrl+K', 'F'], label: 'act.closeWorkspace' },
     { key: 'languagePicker', keys: ['Ctrl+K', 'M'], label: 'act.languagePicker' },
     { key: 'toggleSidebar', keys: ['Ctrl', 'B'], label: 'act.toggleSidebar' },
@@ -252,7 +252,6 @@ const shortcuts = computed(() => [
     { key: 'zoomReset', keys: ['Ctrl', '0'], label: 'act.zoomReset' },
     { key: 'wordWrap', keys: ['Alt', 'Z'], label: 'act.toggleWordWrap' },
     { key: 'markdownPreview', keys: ['Ctrl', 'Shift', 'M'], label: 'act.markdownPreview' },
-    { key: 'outline', keys: ['Ctrl+K', 'O'], label: 'act.outline' },
     { key: 'toggleComment', keys: ['Ctrl', '/'], label: 'act.toggleComment' },
     { key: 'toggleBlockComment', keys: ['Alt', 'A'], label: 'act.toggleBlockComment' },
     { key: 'moveLineUp', keys: ['Alt', '↑'], label: 'act.moveLineUp' },

@@ -916,7 +916,8 @@ function buildMenu() {
             submenu: [
                 { label: M.new, accelerator: 'CmdOrCtrl+N', click: sendAction('file.new') },
                 { label: M.open, accelerator: 'CmdOrCtrl+O', click: sendAction('file.open') },
-                { label: M.openFolder, accelerator: 'CmdOrCtrl+Shift+O', click: sendAction('workspace.openFolder') },
+                // 打开文件夹 = Ctrl+K, Ctrl+O（VS Code 一致）；Electron 菜单不支持序列键，由渲染进程和弦处理
+                { label: M.openFolder, click: sendAction('workspace.openFolder') },
                 { label: M.recent, submenu: buildRecentItems(M) },
                 { label: M.recentWorkspaces, submenu: buildRecentWorkspaceItems(M) },
                 { type: 'separator' },

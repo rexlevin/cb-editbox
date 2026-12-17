@@ -76,8 +76,8 @@
     },
     "outline": {
         "title": "Outline",
-        "expand": "Expand Outline (Ctrl+K, O)",
-        "collapse": "Collapse Outline (Ctrl+K, O)",
+        "expand": "Expand Outline",
+        "collapse": "Collapse Outline",
         "empty": "No headings"
     },
     "picker": {

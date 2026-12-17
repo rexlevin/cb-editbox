@@ -13,7 +13,8 @@
  */
 import { defineStore } from 'pinia';
 import i18n from '@/i18n';
-import { ElMessageBox, ElMessage } from 'element-plus';
+import { ElMessage } from 'element-plus';
+import { confirmBox } from '@/utils/messageBox';
 
 let _tabSeq = 0;
 let _backupTimer = null;
@@ -369,7 +370,7 @@ export const useEditorStore = defineStore('editor', {
             }
             if (ret.lossy) {
                 const t = i18n.global.t;
-                const answer = await ElMessageBox.confirm(t('msg.lossyBody'), t('msg.lossyTitle'), {
+                const answer = await confirmBox(t('msg.lossyBody'), t('msg.lossyTitle'), {
                     confirmButtonText: t('btn.utf8Save'),
                     cancelButtonText: t('btn.cancel'),
                     type: 'warning'
@@ -428,7 +429,7 @@ export const useEditorStore = defineStore('editor', {
                 return { ok: true };
             }
             if (ret.lossy) {
-                const answer = await ElMessageBox.confirm(t('msg.lossyBody'), t('msg.lossyTitle'), {
+                const answer = await confirmBox(t('msg.lossyBody'), t('msg.lossyTitle'), {
                     confirmButtonText: t('btn.utf8Save'),
                     cancelButtonText: t('btn.cancel'),
                     type: 'warning'
@@ -459,7 +460,7 @@ export const useEditorStore = defineStore('editor', {
             const tab = this.tabs.find(t2 => t2.id === tabId);
             if (!tab || !tab.path) return;
             if (!skipConfirm && tab.dirty) {
-                const answer = await ElMessageBox.confirm(
+                const answer = await confirmBox(
                     t('msg.reloadBody'), t('msg.reloadTitle'),
                     { confirmButtonText: t('btn.reload'), cancelButtonText: t('btn.cancel'), type: 'warning' }
                 ).catch(() => null);
@@ -558,7 +559,7 @@ export const useEditorStore = defineStore('editor', {
             if (!tab) return false;
             // 未命名脏文档：不提示，静默保留备份（下次启动恢复）
             if (tab.dirty && !skipConfirm && tab.path) {
-                const answer = await ElMessageBox.confirm(
+                const answer = await confirmBox(
                     t('msg.closeTabBody', { name: tab.name }), t('msg.closeTabTitle'),
                     {
                         confirmButtonText: t('btn.save'),
@@ -630,7 +631,7 @@ export const useEditorStore = defineStore('editor', {
             const dirtyDiskTabs = this.tabs.filter(t2 => t2.dirty && t2.path);
             try {
                 if (dirtyDiskTabs.length > 0) {
-                    const answer = await ElMessageBox.confirm(
+                    const answer = await confirmBox(
                         t('msg.closeWindowBody', { count: dirtyDiskTabs.length }), t('msg.closeWindowTitle'),
                         {
                             confirmButtonText: t('btn.saveAll'),
@@ -712,7 +713,7 @@ export const useEditorStore = defineStore('editor', {
                 const tab = this.tabs.find(t2 => t2.path === p);
                 if (!tab) return;
                 const t = i18n.global.t;
-                const answer = await ElMessageBox.confirm(
+                const answer = await confirmBox(
                     t('msg.fileDeletedBody', { name: tab.name }), t('msg.fileDeletedTitle'),
                     {
                         confirmButtonText: t('btn.keepBuffer'),

@@ -57,7 +57,7 @@
 
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
-import { ElMessageBox } from 'element-plus';
+import { alertBox } from '@/utils/messageBox';
 import { useI18n } from 'vue-i18n';
 import { useEditorStore } from '@/stores/editor';
 import { useWorkspaceStore } from '@/stores/workspace';
@@ -291,7 +291,7 @@ async function onMenuAction(action, payload) {
             break;
         case 'help.about': {
             const v = (typeof __APP_VERSION__ !== 'undefined') ? __APP_VERSION__ : '0.0.1';
-            ElMessageBox.alert(t('about.body', { version: v }), t('about.title'), {
+            alertBox(t('about.body', { version: v }), t('about.title'), {
                 confirmButtonText: t('btn.ok')
             }).catch(() => {});
             break;

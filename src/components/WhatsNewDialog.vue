@@ -1,7 +1,14 @@
 <template>
     <div class="wn-mask" @click.self="close">
-        <div class="wn-panel" role="dialog" aria-modal="true">
-            <header class="wn-header">
+        <div
+            ref="panelRef"
+            class="wn-panel"
+            :class="{ 'is-dragging': dragging }"
+            :style="{ transform: `translate(${offset.x}px, ${offset.y}px)` }"
+            role="dialog"
+            aria-modal="true"
+        >
+            <header ref="headerRef" class="wn-header">
                 <h2 class="wn-title">{{ t('whatsNew.title') }}</h2>
                 <p class="wn-subtitle">{{ t('whatsNew.subtitle', { version: currentVersion }) }}</p>
             </header>
@@ -27,6 +34,7 @@
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { usePanelDrag } from '@/utils/usePanelDrag';
 
 // 升级后首次启动的“更新内容”弹窗。
 // 版本判定与已读记录由 canbox-core 的 whatsNew 服务负责，
@@ -40,6 +48,10 @@ const emit = defineEmits(['close']);
 const api = window.editbox;
 const { t, locale } = useI18n();
 const dismissBtn = ref(null);
+const panelRef = ref(null);
+const headerRef = ref(null);
+// 标题栏按住左键可拖动弹窗（Canbox APP 基础能力）
+const { offset, dragging } = usePanelDrag(panelRef, headerRef);
 
 const currentVersion = computed(() => props.payload.currentVersion || '');
 const CJK_RE = /[\u4e00-\u9fa5]/;
@@ -139,6 +151,11 @@ onUnmounted(() => {
     flex: none;
     padding: 18px 20px 12px;
     border-bottom: 1px solid var(--el-border-color-lighter);
+    cursor: move;
+}
+
+.wn-panel.is-dragging .wn-header {
+    cursor: grabbing;
 }
 
 .wn-title {

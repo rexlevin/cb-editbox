@@ -5,7 +5,8 @@
  * 编辑上下文切换由 editor store 负责；本 store 只负责工作区元信息与索引。
  */
 import { defineStore } from 'pinia';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import { ElMessage } from 'element-plus';
+import { confirmBox, promptBox } from '@/utils/messageBox';
 import i18n from '@/i18n';
 import { useEditorStore } from '@/stores/editor';
 
@@ -187,7 +188,7 @@ export const useWorkspaceStore = defineStore('workspace', {
                 ElMessage.warning(t('msg.projectNeedWorkspace'));
                 return { ok: false };
             }
-            const result = await ElMessageBox.prompt(t('project.namePlaceholder'), t('project.saveTitle'), {
+            const result = await promptBox(t('project.namePlaceholder'), t('project.saveTitle'), {
                 confirmButtonText: t('btn.ok'),
                 cancelButtonText: t('btn.cancel'),
                 inputValue: this.meta.name,
@@ -217,7 +218,7 @@ export const useWorkspaceStore = defineStore('workspace', {
             const ret = await window.editbox.projectOpen({ id: project.id });
             if (!ret || !ret.ok) {
                 if (ret && ret.missing) {
-                    const answer = await ElMessageBox.confirm(
+                    const answer = await confirmBox(
                         t('project.missingHint', { path: project.root }),
                         t('project.missing'),
                         {
@@ -246,7 +247,7 @@ export const useWorkspaceStore = defineStore('workspace', {
             const project = this.projects.find((item) => item.id === id);
             if (!project) return { ok: false };
             if (!skipConfirm) {
-                const answer = await ElMessageBox.confirm(
+                const answer = await confirmBox(
                     t('project.removeHint'),
                     t('project.removeTitle', { name: project.name }),
                     {
@@ -266,7 +267,7 @@ export const useWorkspaceStore = defineStore('workspace', {
             const t = i18n.global.t;
             const project = this.projects.find((item) => item.id === id);
             if (!project) return { ok: false };
-            const result = await ElMessageBox.prompt(t('project.nameLabel'), t('project.renameTitle'), {
+            const result = await promptBox(t('project.nameLabel'), t('project.renameTitle'), {
                 confirmButtonText: t('btn.ok'),
                 cancelButtonText: t('btn.cancel'),
                 inputValue: project.name,

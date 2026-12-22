@@ -4,6 +4,40 @@
 
 格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/)。
 
+## [0.1.5] - 2026-12-22
+
+### feat | 新功能 / Features
+
+工作区支持多根：文件菜单新增「将文件夹添加到工作区...」，资源管理器按文件夹分组，可单独移除且不关闭已打开标签
+项目与最近工作区支持多根：项目保存与打开根集合，最近工作区记录单文件夹与多文件夹现场，重开时恢复对应标签会话
+新增文件夹时拒绝重复目录、对包含关系给出提示；移除嵌套文件夹时自动重扫其父级，避免文件从侧栏消失
+项目选择器按「保存的项目 / 最近工作区」分组显示，便于区分已保存项目与会话记录
+新增可拖动的统一消息弹窗，版本更新弹窗支持拖动
+新增多种文件类型图标及文件夹图标
+CodeEditor 支持 Tab / Shift+Tab 缩进，对齐常规编辑器交互
+
+Multi-root workspaces: add folders from File > Add Folder to Workspace..., the explorer groups files by folder, and each folder can be removed without closing its tabs
+Projects and recent workspaces support multiple folders; reopening restores the matching tab session
+Duplicate folders are rejected, overlapping folders are flagged, and removing a nested folder rescans its parent so no files go missing
+The project picker groups entries into Saved Projects and Recent Workspaces
+New draggable unified message dialog; the What's New dialog is draggable too
+Added file-type and folder icons
+CodeEditor supports Tab / Shift+Tab indentation
+
+### refactor | 重构 / Refactoring
+
+统一打开文件夹快捷键为 Ctrl+K, Ctrl+O，移除重复的大纲快捷键逻辑
+文件浏览器与 Markdown 预览快捷键对齐 VS Code 交互
+
+Unified the open-folder shortcut to Ctrl+K, Ctrl+O and removed duplicate outline shortcuts
+Aligned explorer and Markdown preview shortcuts with VS Code
+
+### build | 构建 / Build
+
+版本号提升至 0.1.5
+
+Bumped the version to 0.1.5
+
 ## [0.1.4] - 2026-12-10
 
 ### feat | 新功能 / Features

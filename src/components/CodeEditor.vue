@@ -10,9 +10,9 @@ import {
     lineNumbers, highlightActiveLineGutter, highlightSpecialChars, drawSelection,
     dropCursor, rectangularSelection, crosshairCursor, highlightActiveLine
 } from '@codemirror/view';
-import { EditorState, Compartment, Prec, EditorSelection } from '@codemirror/state';
+import { EditorState, Compartment, Prec, EditorSelection, countColumn } from '@codemirror/state';
 import {
-    indentWithTab, undo, redo, selectAll, insertNewline,
+    indentMore, indentLess, undo, redo, selectAll, insertNewline,
     copyLineDown, splitLine,
     history, historyKeymap, defaultKeymap
 } from '@codemirror/commands';
@@ -249,6 +249,31 @@ function applyIndent() {
     view.dispatch({ effects: indentComp.reconfigure(indentExtensions()) });
 }
 
+// Tab：在光标处插入缩进（按当前文件的缩进方式，空格缩进对齐到下一个制表位）；
+// 选中内容跨行时改为整行缩进，与常规编辑器行为一致
+function insertIndentTab(cm) {
+    const { state, dispatch } = cm;
+    if (state.readOnly) return false;
+    const style = effectiveIndentStyle();
+    const spansLines = state.selection.ranges.some(range => !range.empty
+        && state.doc.lineAt(range.from).number !== state.doc.lineAt(range.to).number);
+    if (spansLines) return indentMore(cm);
+    const tr = state.changeByRange((range) => {
+        let insert = style === 'tabs' ? '\t' : ' '.repeat(tabSize);
+        if (range.empty && style === 'spaces') {
+            const line = state.doc.lineAt(range.head);
+            const col = countColumn(line.text.slice(0, range.head - line.from), state.tabSize);
+            insert = ' '.repeat(tabSize - (col % tabSize));
+        }
+        return {
+            changes: { from: range.from, to: range.to, insert },
+            range: EditorSelection.cursor(range.from + insert.length)
+        };
+    });
+    dispatch(state.update(tr, { scrollIntoView: true, userEvent: 'input' }));
+    return true;
+}
+
 // ---------------------------------------------------------------------------
 // 空白符 / 换行符可见性（按可视区域生成装饰，不扫描整篇文档）
 // ---------------------------------------------------------------------------
@@ -418,7 +443,14 @@ onMounted(async () => {
                         return true;
                     }
                 },
-                indentWithTab
+                {
+                    key: 'Tab',
+                    run: insertIndentTab
+                },
+                {
+                    key: 'Shift-Tab',
+                    run: (cm) => indentLess(cm)
+                }
             ]),
             languageComp.of([]),
             indentComp.of(indentExtensions()),

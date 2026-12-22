@@ -21,6 +21,23 @@ let _backupTimer = null;
 const _backupPending = new Set(); // 待备份 tabId
 const MAX_WORKSPACE_CONTEXTS = 20; // 工作区上下文会话上限（默认上下文不参与淘汰）
 
+// 旧会话兼容：缺 workspace 字段时按旧 root 字段或 ws:<root> key 补齐
+function normalizeContextSnapshot(key, snapshot) {
+    const next = { ...snapshot };
+    if (!next.workspace && typeof key === 'string' && key.startsWith('ws:')) {
+        const id = typeof snapshot.root === 'string' && snapshot.root ? snapshot.root : key.slice(3);
+        const segments = id.split(/[\\/]/).filter(Boolean);
+        next.workspace = {
+            id,
+            name: segments.length > 0 ? segments[segments.length - 1] : id,
+            projectId: null,
+            roots: [id]
+        };
+    }
+    delete next.root;
+    return next;
+}
+
 export const useEditorStore = defineStore('editor', {
     state: () => ({
         tabs: [],
@@ -28,7 +45,8 @@ export const useEditorStore = defineStore('editor', {
         zoomFactor: 1, // 界面缩放比例（唯一来源，状态栏据此显示）
         tabSize: 4, // Tab 宽度（全局设置，状态栏显示与缩进换算共用）
         defaultIndentStyle: 'spaces', // 全局默认缩进方式：'spaces' | 'tabs'
-        contextKey: 'default', // 当前编辑上下文：'default' | `ws:<root>`
+        contextKey: 'default', // 当前编辑上下文：'default' | `ws:<workspace.id>`
+        workspace: null,       // 活动工作区快照：{ id, name, projectId, roots } | null
         contexts: {} // 非活动上下文会话快照：key → ContextSession
     }),
 
@@ -57,32 +75,56 @@ export const useEditorStore = defineStore('editor', {
                 session = null;
             }
             if (!session) return;
-            const contexts = session.contexts && typeof session.contexts === 'object' ? session.contexts : {};
+            const raw = session.contexts && typeof session.contexts === 'object' ? session.contexts : {};
+            const contexts = {};
+            for (const key of Object.keys(raw)) {
+                const snapshot = raw[key];
+                if (!snapshot || !Array.isArray(snapshot.tabs)) continue;
+                contexts[key] = normalizeContextSnapshot(key, snapshot);
+            }
             const activeKey = typeof session.activeContext === 'string' && session.activeContext
+                && contexts[session.activeContext]
                 ? session.activeContext
                 : 'default';
             this.contextKey = activeKey;
             this.contexts = {};
             for (const key of Object.keys(contexts)) {
                 if (key === activeKey) continue;
-                const snapshot = contexts[key];
-                if (snapshot && Array.isArray(snapshot.tabs)) this.contexts[key] = snapshot;
+                this.contexts[key] = contexts[key];
             }
             const activeSnapshot = contexts[activeKey];
+            this.workspace = activeSnapshot && activeSnapshot.workspace ? activeSnapshot.workspace : null;
             if (activeSnapshot) await this.loadSnapshot(activeSnapshot);
             this.persistSession();
         },
 
         // ---------- 编辑上下文 ----------
-        contextRoot(key) {
+        contextWorkspace(key) {
             const value = typeof key === 'string' ? key : this.contextKey;
-            return value.startsWith('ws:') ? value.slice(3) : null;
+            if (value === 'default') return null;
+            if (value === this.contextKey) return this.workspace;
+            const snapshot = this.contexts[value];
+            return snapshot && snapshot.workspace ? snapshot.workspace : null;
+        },
+
+        setActiveWorkspace(workspace) {
+            this.workspace = workspace && typeof workspace === 'object'
+                ? {
+                    id: workspace.id,
+                    name: workspace.name || null,
+                    projectId: workspace.projectId || null,
+                    roots: Array.isArray(workspace.roots) ? workspace.roots.slice() : []
+                }
+                : null;
+            this.persistSession();
         },
 
         snapshotCurrent() {
             return {
                 key: this.contextKey,
-                root: this.contextRoot(this.contextKey),
+                workspace: this.workspace
+                    ? { ...this.workspace, roots: this.workspace.roots.slice() }
+                    : null,
                 tabs: this.tabs.map(t => ({
                     path: t.path,
                     name: t.name,
@@ -215,6 +257,7 @@ export const useEditorStore = defineStore('editor', {
             await this.unloadAllTabs();
             this.contextKey = key;
             const snapshot = this.contexts[key];
+            this.workspace = snapshot && snapshot.workspace ? snapshot.workspace : null;
             if (snapshot) {
                 delete this.contexts[key];
                 await this.loadSnapshot(snapshot);
@@ -775,7 +818,8 @@ export const useEditorStore = defineStore('editor', {
             // IPC 使用结构化克隆，Vue 响应式 Proxy 不能被克隆，先转成纯 JSON 数据再发送
             const payload = JSON.parse(JSON.stringify({
                 activeContext: this.contextKey,
-                workspaceRoot: this.contextRoot(this.contextKey),
+                workspace: this.workspace,
+                workspaceRoot: this.workspace && this.workspace.roots.length === 1 ? this.workspace.roots[0] : null,
                 contexts
             }));
             return window.editbox.sessionUpdate(payload).catch(() => { /* 持久化失败不阻塞编辑 */ });

@@ -9,9 +9,10 @@
  *   - recentGet() / recentAdd(path) / recentRemove(path)
  *   - saveBackup({path, content})
  *   - sessionGet() / sessionUpdate(payload)
- *   - openWorkspaceDialog() / openWorkspace(root) / closeWorkspace()
- *   - getWorkspaceState() / getWorkspaceIndex() / refreshWorkspace()
- *   - workspaceRecentGet() / workspaceRecentRemove(root) / workspaceRecentClear()
+ *   - openWorkspaceDialog() / openWorkspace(root) / openWorkspaceRoots(payload)
+ *   - addFolderToWorkspaceDialog() / addFolderToWorkspace(root) / removeFolderFromWorkspace(root)
+ *   - closeWorkspace() / getWorkspaceState() / getWorkspaceIndex() / refreshWorkspace(payload)
+ *   - workspaceRecentGet() / workspaceRecentRemove(id) / workspaceRecentClear()
  *   - projectList() / projectSave(payload) / projectOpen(payload) / projectRemove(payload) / projectRename(payload)
  *   - watchRegister(path, mtimeMs, size) / watchUnregister(path)
  *   - zoomGet() / zoomSet(factor) / zoomFactor()
@@ -55,12 +56,16 @@ contextBridge.exposeInMainWorld('editbox', {
 
     openWorkspaceDialog: () => ipcRenderer.invoke('editbox.workspaceOpenDialog'),
     openWorkspace: (root) => ipcRenderer.invoke('editbox.workspaceOpen', root),
+    openWorkspaceRoots: (payload) => ipcRenderer.invoke('editbox.workspaceOpenRoots', payload),
+    addFolderToWorkspaceDialog: () => ipcRenderer.invoke('editbox.workspaceAddFolderDialog'),
+    addFolderToWorkspace: (root) => ipcRenderer.invoke('editbox.workspaceAddFolder', root),
+    removeFolderFromWorkspace: (root) => ipcRenderer.invoke('editbox.workspaceRemoveFolder', root),
     closeWorkspace: () => ipcRenderer.invoke('editbox.workspaceClose'),
     getWorkspaceState: () => ipcRenderer.invoke('editbox.workspaceState'),
     getWorkspaceIndex: () => ipcRenderer.invoke('editbox.workspaceIndex'),
-    refreshWorkspace: () => ipcRenderer.invoke('editbox.workspaceRefresh'),
+    refreshWorkspace: (payload) => ipcRenderer.invoke('editbox.workspaceRefresh', payload),
     workspaceRecentGet: () => ipcRenderer.invoke('editbox.workspaceRecentGet'),
-    workspaceRecentRemove: (root) => ipcRenderer.invoke('editbox.workspaceRecentRemove', root),
+    workspaceRecentRemove: (id) => ipcRenderer.invoke('editbox.workspaceRecentRemove', id),
     workspaceRecentClear: () => ipcRenderer.invoke('editbox.workspaceRecentClear'),
 
     projectList: () => ipcRenderer.invoke('editbox.projectList'),

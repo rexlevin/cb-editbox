@@ -8,7 +8,7 @@
                        @keydown="onKeydown" />
             </div>
             <ul v-if="filtered.length > 0" class="qp-list">
-                <li v-for="(item, idx) in filtered" :key="item.action || item.root"
+                <li v-for="(item, idx) in filtered" :key="item.action || item.recentId || item.id"
                     class="qp-item" :class="{ active: idx === activeIndex, missing: !item.exists }"
                     @mouseenter="activeIndex = idx" @click="choose(item)">
                     <div v-if="item.command" class="pp-main">
@@ -19,8 +19,9 @@
                         <span class="pp-name">{{ item.name }}</span>
                         <span v-if="item.recent" class="pp-tag">{{ $t('project.recentTag') }}</span>
                         <span v-if="!item.exists" class="pp-missing">{{ $t('project.missing') }}</span>
+                        <span v-else-if="item.partial" class="pp-missing">{{ $t('workspace.partialMissing') }}</span>
                     </div>
-                    <span v-if="!item.command" class="pp-path" :title="item.root">{{ item.root }}</span>
+                    <span v-if="!item.command" class="pp-path" :title="pathLabel(item)">{{ pathLabel(item) }}</span>
                 </li>
             </ul>
             <div v-else class="qp-empty">{{ commandMode ? $t('project.noCommands') : $t('project.noProjects') }}</div>
@@ -52,6 +53,7 @@ const COMMANDS = [
     { action: 'file.new', labelKey: 'act.new', icon: '+' },
     { action: 'file.open', labelKey: 'act.openFile', icon: 'O' },
     { action: 'workspace.openFolder', labelKey: 'act.openFolder', icon: 'D' },
+    { action: 'workspace.addFolder', labelKey: 'act.addFolder', icon: 'A' },
     { action: 'file.save', labelKey: 'act.save', icon: 'S' },
     { action: 'workspace.saveProject', labelKey: 'act.saveProject', icon: 'P' },
     { action: 'workspace.openProject', labelKey: 'act.openProject', icon: 'R' },
@@ -66,20 +68,38 @@ const COMMANDS = [
 // 命令模式完全由查询前缀决定：输入 > 进入命令列表，删掉 > 回到项目/最近工作区
 const commandMode = computed(() => query.value.trimStart().startsWith('>'));
 
+function rootsKeyOf(roots) {
+    return (roots || []).slice().sort().join('\n');
+}
+
 const projectEntries = computed(() => {
     const saved = workspace.projects;
-    const savedRoots = new Set(saved.map((item) => item.root));
+    const savedKeys = new Set(saved.map((item) => rootsKeyOf(item.roots)));
     const recents = workspace.recents
-        .filter((root) => !savedRoots.has(root))
-        .map((root) => ({
-            id: null,
-            name: String(root).split('/').pop() || root,
-            root,
-            exists: true,
-            recent: true
-        }));
+        .filter((entry) => !savedKeys.has(rootsKeyOf(entry.roots)))
+        .map((entry) => {
+            const missing = entry.missingRoots || [];
+            return {
+                id: null,
+                recentId: entry.id,
+                name: entry.name || i18n.global.t('workspace.untitled'),
+                roots: entry.roots || [],
+                root: (entry.roots || [])[0] || '',
+                exists: missing.length === 0,
+                partial: missing.length > 0,
+                recent: true
+            };
+        });
     return [...saved, ...recents];
 });
+
+function pathLabel(item) {
+    const roots = item.roots || (item.root ? [item.root] : []);
+    if (roots.length > 1) {
+        return `${roots[0]}  ·  ${i18n.global.t('workspace.folders', { count: roots.length })}`;
+    }
+    return roots[0] || '';
+}
 
 const commandEntries = computed(() => COMMANDS.map((command) => ({
     key: command.action,
@@ -98,10 +118,10 @@ const filtered = computed(() => {
         return commandEntries.value.filter((item) => item.name.toLowerCase().includes(commandKeyword));
     }
     if (!keyword) return projectEntries.value;
-    return projectEntries.value.filter((item) => (
-        String(item.name || '').toLowerCase().includes(keyword)
-        || String(item.root || '').toLowerCase().includes(keyword)
-    ));
+    return projectEntries.value.filter((item) => {
+        if (String(item.name || '').toLowerCase().includes(keyword)) return true;
+        return (item.roots || []).some((root) => String(root).toLowerCase().includes(keyword));
+    });
 });
 
 watch(filtered, () => {
@@ -136,10 +156,12 @@ async function choose(item) {
     }
     let ret = null;
     try {
-        ret = item.recent ? await workspace.open(item.root) : await workspace.openProject(item);
+        ret = item.recent
+            ? await workspace.openRecent(item.recentId)
+            : await workspace.openProject(item);
     } finally {
         // 工作区确实打开时立即关闭浮层，避免打开成功但切换上下文异常导致浮层残留
-        if ((ret && ret.ok) || (item.root && workspace.meta && workspace.meta.root === item.root)) close();
+        if (ret && ret.ok) close();
     }
 }
 
@@ -171,7 +193,7 @@ async function onKeydown(event) {
         if (commandMode.value) return;
         const item = filtered.value[activeIndex.value];
         if (!item) return;
-        if (item.recent) await workspace.removeRecent(item.root);
+        if (item.recent) await workspace.removeRecent(item.recentId);
         else await workspace.removeProject(item.id);
         return;
     }

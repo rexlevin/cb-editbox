@@ -1,7 +1,7 @@
 <template>
     <aside class="file-tree">
         <header class="ft-head">
-            <span class="ft-name" :title="rootTitle">{{ displayName || $t('workspace.sidebar') }}</span>
+            <span class="ft-name" :title="headerTitle">{{ headerLabel }}</span>
             <span class="ft-actions">
                 <el-button link :title="$t('workspace.refresh')" @click="onRefresh">
                     <el-icon><Refresh /></el-icon>
@@ -28,13 +28,24 @@
         </div>
         <div v-else class="ft-rows" :style="{ fontSize: workspace.explorerFontSize + 'px' }">
             <div v-for="row in rows" :key="row.key" class="ft-row"
-                 :class="{ active: row.type === 'file' && row.path === activePath }"
+                 :class="{ active: row.type === 'file' && row.path === activePath, root: row.type === 'root' }"
                  :style="{ paddingLeft: (10 + row.depth * 14) + 'px' }"
                  @click="onRowClick(row)">
-                <img v-if="row.type === 'dir'" class="ft-icon" :src="row.icon.url" alt="" draggable="false" />
+                <span v-if="row.type === 'root'" class="ft-caret" :class="{ open: row.expanded }">▸</span>
+                <img v-if="row.type === 'root' || row.type === 'dir'" class="ft-icon" :src="row.icon.url"
+                     alt="" draggable="false" />
                 <img v-else class="ft-file-icon" :src="row.icon.url" alt="" draggable="false" />
                 <span class="ft-label" :title="row.path">{{ row.name }}</span>
+                <span v-if="row.type === 'root' && row.error" class="ft-badge error">{{ $t('workspace.error') }}</span>
+                <span v-else-if="row.type === 'root' && row.scanning" class="ft-badge">{{ $t('workspace.scanning') }}</span>
+                <span v-else-if="row.type === 'root' && row.truncated" class="ft-badge">
+                    {{ $t('workspace.truncated', { count: row.fileCount }) }}
+                </span>
                 <span v-if="row.type === 'file' && row.opened" class="ft-dot" :class="{ dirty: row.dirty }"></span>
+                <el-button v-if="row.type === 'root' && multiRoot" link class="ft-remove"
+                           :title="$t('workspace.removeRoot')" @click.stop="onRemoveRoot(row.root)">
+                    <el-icon><Close /></el-icon>
+                </el-button>
             </div>
         </div>
 
@@ -50,24 +61,58 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue';
-import { Refresh } from '@element-plus/icons-vue';
+import { useI18n } from 'vue-i18n';
+import { Close, Refresh } from '@element-plus/icons-vue';
 import { useEditorStore } from '@/stores/editor';
 import { useWorkspaceStore } from '@/stores/workspace';
 import { resolveFileIcon, resolveFolderIcon } from '@/utils/fileIcons';
 
 const emit = defineEmits(['open']);
+const { t } = useI18n();
 const editor = useEditorStore();
 const workspace = useWorkspaceStore();
 
 const expanded = ref(new Set());
 
-const displayName = computed(() => (workspace.meta ? workspace.meta.name : ''));
-const rootTitle = computed(() => (workspace.meta ? workspace.meta.root : ''));
+const multiRoot = computed(() => Boolean(workspace.meta && (workspace.meta.roots || []).length > 1));
+const headerLabel = computed(() => {
+    if (!workspace.meta) return '';
+    return workspace.meta.name || t('workspace.untitled');
+});
+const headerTitle = computed(() => {
+    const roots = (workspace.meta && workspace.meta.roots) || [];
+    return roots.map((item) => item.root).join('\n');
+});
 const activePath = computed(() => editor.activeTab?.path || null);
 const openedPaths = computed(() => new Set(editor.tabs.filter(t => t.path).map(t => t.path)));
 const dirtyPaths = computed(() => new Set(editor.tabs.filter(t => t.path && t.dirty).map(t => t.path)));
 
-watch(() => workspace.meta?.root, () => {
+const rootStates = computed(() => {
+    if (workspace.roots && workspace.roots.length > 0) return workspace.roots;
+    const meta = workspace.meta;
+    if (!meta) return [];
+    return (meta.roots || []).map((item) => ({
+        root: item.root,
+        name: item.name,
+        scanning: false,
+        truncated: false,
+        fileCount: 0,
+        dirCount: 0,
+        error: null
+    }));
+});
+
+const filesByRoot = computed(() => {
+    const map = new Map();
+    for (const file of workspace.files) {
+        const list = map.get(file.root) || [];
+        list.push(file);
+        map.set(file.root, list);
+    }
+    return map;
+});
+
+watch(() => (workspace.meta ? workspace.meta.id : null), () => {
     expanded.value = new Set();
 });
 
@@ -108,41 +153,75 @@ function buildTree(files) {
     return toArray(root);
 }
 
-const tree = computed(() => buildTree(workspace.files));
+const treeByRoot = computed(() => {
+    const map = new Map();
+    for (const state of rootStates.value) {
+        map.set(state.root, buildTree(filesByRoot.value.get(state.root) || []));
+    }
+    return map;
+});
 
 const rows = computed(() => {
     const out = [];
-    const walk = (nodes, depth) => {
+    const multi = multiRoot.value;
+    const walk = (nodes, depth, rootPath) => {
         for (const node of nodes) {
-            const open = node.type === 'dir' && expanded.value.has(node.rel);
+            const open = node.type === 'dir' && expanded.value.has('dir:' + rootPath + '|' + node.rel);
             out.push({
-                key: node.type + ':' + node.rel,
+                key: node.type + ':' + rootPath + '|' + node.rel,
                 rel: node.rel,
                 name: node.name,
                 type: node.type,
                 path: node.path,
+                root: rootPath,
                 depth,
                 expanded: open,
                 opened: node.type === 'file' && openedPaths.value.has(node.path),
                 dirty: node.type === 'file' && dirtyPaths.value.has(node.path),
                 icon: node.type === 'file' ? resolveFileIcon(node.name) : resolveFolderIcon(node.name, open)
             });
-            if (open) walk(node.children, depth + 1);
+            if (open) walk(node.children, depth + 1, rootPath);
         }
     };
-    walk(tree.value, 0);
+    for (const state of rootStates.value) {
+        const rootKey = 'root:' + state.root;
+        const rootOpen = multi ? expanded.value.has(rootKey) : true;
+        if (multi) {
+            out.push({
+                key: rootKey,
+                rel: '',
+                name: state.name,
+                type: 'root',
+                path: state.root,
+                root: state.root,
+                depth: 0,
+                expanded: rootOpen,
+                error: state.error,
+                scanning: state.scanning,
+                truncated: state.truncated,
+                fileCount: state.fileCount,
+                icon: resolveFolderIcon(state.name, rootOpen)
+            });
+        }
+        if (rootOpen) walk(treeByRoot.value.get(state.root) || [], multi ? 1 : 0, state.root);
+    }
     return out;
 });
 
 function onRowClick(row) {
-    if (row.type === 'dir') {
+    if (row.type === 'root' || row.type === 'dir') {
+        const key = row.type === 'root' ? ('root:' + row.root) : ('dir:' + row.root + '|' + row.rel);
         const next = new Set(expanded.value);
-        if (next.has(row.rel)) next.delete(row.rel);
-        else next.add(row.rel);
+        if (next.has(key)) next.delete(key);
+        else next.add(key);
         expanded.value = next;
         return;
     }
     emit('open', row.path);
+}
+
+async function onRemoveRoot(root) {
+    await workspace.removeFolder(root);
 }
 
 async function onRefresh() {
@@ -172,6 +251,39 @@ async function closeWorkspace() {
     border-right: 1px solid var(--el-border-color);
     background: var(--el-fill-color-light);
     overflow: hidden;
+}
+.ft-row.root {
+    font-weight: 600;
+}
+.ft-caret {
+    flex: none;
+    width: 12px;
+    font-size: 12px;
+    line-height: 1;
+    color: var(--el-text-color-secondary);
+    transition: transform 0.12s ease;
+}
+.ft-caret.open {
+    transform: rotate(90deg);
+}
+.ft-badge {
+    flex: none;
+    font-size: 11px;
+    font-weight: 400;
+    color: var(--el-text-color-secondary);
+}
+.ft-badge.error {
+    color: var(--el-color-danger);
+}
+.ft-remove {
+    flex: none;
+    margin-left: 2px;
+    padding: 0 2px;
+    font-size: 13px;
+    opacity: 0;
+}
+.ft-row.root:hover .ft-remove {
+    opacity: 1;
 }
 .ft-head {
     flex: none;

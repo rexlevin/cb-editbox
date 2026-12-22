@@ -112,8 +112,13 @@ async function onTreeOpen(path) {
     focusActiveEditor();
 }
 
+const displayName = computed(() => {
+    if (!workspace.meta) return '';
+    return workspace.meta.name || t('workspace.untitled');
+});
+
 function updateTitle() {
-    const name = workspace.meta ? workspace.meta.name : '';
+    const name = displayName.value;
     document.title = name ? `EditBox - ${name} - v${appVersion}` : `EditBox - v${appVersion}`;
 }
 
@@ -262,8 +267,12 @@ async function onMenuAction(action, payload) {
             await workspace.openDialog();
             focusActiveEditor();
             break;
+        case 'workspace.addFolder':
+            await workspace.addFolderDialog();
+            focusActiveEditor();
+            break;
         case 'workspace.openRecent':
-            if (payload) await workspace.open(payload);
+            if (payload) await workspace.openRecent(payload);
             focusActiveEditor();
             break;
         case 'workspace.close':

@@ -132,7 +132,7 @@ function clearRecentFiles() {
 }
 
 // ---------------------------------------------------------------------------
-// 最近工作区（canbox-core store workspace，上限 10）
+// 最近工作区（canbox-core store workspace，结构化条目，上限 10）
 // ---------------------------------------------------------------------------
 const WORKSPACE_RECENT_LIMIT = 10;
 
@@ -140,24 +140,68 @@ function normalizeWorkspaceRoot(root) {
     return String(root).replace(/\\/g, '/');
 }
 
-// 读取时过滤已失效目录并去重；失效条目从存储中一并清理
+// 去重口径 = 排序后的根集合（与项目判重一致）
+function recentRootsKey(roots) {
+    return roots.slice().sort().join('\n');
+}
+
+function isDirectory(root) {
+    try {
+        return fs.statSync(root).isDirectory();
+    } catch (error) {
+        return false;
+    }
+}
+
+// 兼容旧版 string[]（单根路径）与新版结构化条目
+function toRecentEntry(item) {
+    if (typeof item === 'string' && item) {
+        const root = normalizeWorkspaceRoot(item);
+        return { id: root, name: path.basename(root), roots: [root], kind: 'single', openedAt: 0 };
+    }
+    if (!item || typeof item !== 'object' || !Array.isArray(item.roots)) return null;
+    const roots = [];
+    for (const value of item.roots) {
+        if (typeof value !== 'string' || !value) continue;
+        const root = normalizeWorkspaceRoot(value);
+        if (!roots.includes(root)) roots.push(root);
+    }
+    if (roots.length === 0) return null;
+    const kind = roots.length === 1 ? 'single' : 'multi';
+    const id = typeof item.id === 'string' && item.id ? item.id : roots[0];
+    const name = typeof item.name === 'string' && item.name
+        ? item.name
+        : (kind === 'single' ? path.basename(roots[0]) : null);
+    return { id, name, roots, kind, openedAt: Number(item.openedAt) || 0 };
+}
+
+function persistedRecents(entries) {
+    return entries.map(({ missingRoots, ...rest }) => rest);
+}
+
+// 读取时过滤失效条目、去重、按打开时间降序；失效条目从存储中一并清理
 function readRecentWorkspaces() {
     try {
-        const list = getStore('workspace').get('recent');
-        if (!Array.isArray(list)) return [];
+        const stored = getStore('workspace').get('recent');
+        if (!Array.isArray(stored)) return [];
+        const entries = [];
         const seen = new Set();
-        const valid = list.filter((root) => {
-            if (typeof root !== 'string' || seen.has(root)) return false;
-            try {
-                if (!fs.statSync(root).isDirectory()) return false;
-            } catch (error) {
-                return false;
-            }
-            seen.add(root);
-            return true;
-        }).slice(0, WORKSPACE_RECENT_LIMIT);
-        if (valid.length !== list.length) writeRecentWorkspaces(valid);
-        return valid;
+        for (const item of stored) {
+            const entry = toRecentEntry(item);
+            if (!entry) continue;
+            const key = recentRootsKey(entry.roots);
+            if (seen.has(key)) continue;
+            const available = entry.roots.filter((root) => isDirectory(root));
+            if (available.length === 0) continue;
+            if (entry.kind === 'single' && available.length !== 1) continue;
+            seen.add(key);
+            entries.push({ ...entry, missingRoots: entry.roots.filter((root) => !isDirectory(root)) });
+        }
+        entries.sort((a, b) => (b.openedAt || 0) - (a.openedAt || 0));
+        const limited = entries.slice(0, WORKSPACE_RECENT_LIMIT);
+        const persisted = persistedRecents(limited);
+        if (JSON.stringify(persisted) !== JSON.stringify(stored)) writeRecentWorkspaces(persisted);
+        return limited;
     } catch (error) {
         return [];
     }
@@ -169,17 +213,27 @@ function writeRecentWorkspaces(list) {
     } catch (error) { /* ignore */ }
 }
 
-function addRecentWorkspace(root) {
-    const normalized = normalizeWorkspaceRoot(root);
-    const list = readRecentWorkspaces().filter(item => item !== normalized);
-    list.unshift(normalized);
-    writeRecentWorkspaces(list);
+function addRecentWorkspace(meta) {
+    if (!meta || !Array.isArray(meta.roots) || meta.roots.length === 0) return;
+    const roots = meta.roots.map((item) => normalizeWorkspaceRoot(item.root));
+    const entry = {
+        id: meta.id,
+        name: meta.name || null,
+        roots,
+        kind: roots.length === 1 ? 'single' : 'multi',
+        openedAt: Date.now()
+    };
+    const key = recentRootsKey(roots);
+    const rest = persistedRecents(readRecentWorkspaces().filter((item) => (
+        item.id !== entry.id && recentRootsKey(item.roots) !== key
+    )));
+    writeRecentWorkspaces([entry, ...rest]);
     rebuildMenu();
 }
 
-function removeRecentWorkspace(root) {
-    const normalized = normalizeWorkspaceRoot(root);
-    writeRecentWorkspaces(readRecentWorkspaces().filter(item => item !== normalized));
+function removeRecentWorkspace(id) {
+    const list = readRecentWorkspaces().filter((item) => item.id !== id);
+    writeRecentWorkspaces(persistedRecents(list));
     rebuildMenu();
 }
 
@@ -398,6 +452,7 @@ ipcMain.handle('editbox.sessionGet', () => {
         cleanShutdown: sessionStore.get('cleanShutdown'),
         activeContext: sessionStore.get('activeContext') || 'default',
         workspaceRoot: sessionStore.get('workspaceRoot') || null,
+        workspace: sessionStore.get('workspace') || null,
         contexts
     };
 });
@@ -411,26 +466,77 @@ ipcMain.handle('editbox.sessionUpdate', (_e, payload) => {
         typeof data.activeContext === 'string' && data.activeContext ? data.activeContext : 'default');
     sessionStore.set('workspaceRoot',
         typeof data.workspaceRoot === 'string' && data.workspaceRoot ? data.workspaceRoot : null);
+    sessionStore.set('workspace',
+        data.workspace && typeof data.workspace === 'object' ? data.workspace : null);
     return { ok: true };
 });
 
 // ---------------------------------------------------------------------------
 // IPC: 工作区
 // ---------------------------------------------------------------------------
-function openWorkspaceRoot(root) {
-    const ret = workspaceManager.open(root);
+function openWorkspaceRoots(roots, options) {
+    const ret = workspaceManager.openRoots(roots, options || {});
     if (!ret.ok) return ret;
-    addRecentWorkspace(ret.meta.root);
+    addRecentWorkspace(ret.meta);
     return ret;
+}
+
+// 根集合变化后：与关联项目已保存的根集合不一致则解除关联（不原地更新项目）
+function syncProjectAssociation() {
+    const meta = workspaceManager.getMeta();
+    if (!meta || !meta.projectId) return;
+    const matched = projects.matchProject(meta.roots.map((item) => item.root));
+    if (matched && matched.id === meta.projectId) return;
+    workspaceManager.setProject({ projectId: null, name: null });
 }
 
 ipcMain.handle('editbox.workspaceOpenDialog', async () => {
     const result = await dialog.showOpenDialog(mainWindow, { properties: ['openDirectory'] });
     if (result.canceled || !result.filePaths[0]) return { ok: false, canceled: true };
-    return openWorkspaceRoot(result.filePaths[0]);
+    return openWorkspaceRoots([result.filePaths[0]], {});
 });
 
-ipcMain.handle('editbox.workspaceOpen', (_e, root) => openWorkspaceRoot(root));
+ipcMain.handle('editbox.workspaceOpen', (_e, root) => openWorkspaceRoots([root], {}));
+
+ipcMain.handle('editbox.workspaceOpenRoots', (_e, payload) => {
+    const data = payload && typeof payload === 'object' ? payload : {};
+    return openWorkspaceRoots(data.roots, {
+        id: data.id,
+        name: data.name,
+        projectId: data.projectId
+    });
+});
+
+ipcMain.handle('editbox.workspaceAddFolderDialog', async () => {
+    const result = await dialog.showOpenDialog(mainWindow, { properties: ['openDirectory'] });
+    if (result.canceled || !result.filePaths[0]) return { ok: false, canceled: true };
+    const ret = workspaceManager.addRoot(result.filePaths[0]);
+    if (!ret.ok) return ret;
+    syncProjectAssociation();
+    const meta = workspaceManager.getMeta();
+    addRecentWorkspace(meta);
+    return { ok: true, meta, nested: Boolean(ret.nested) };
+});
+
+ipcMain.handle('editbox.workspaceAddFolder', (_e, root) => {
+    const ret = workspaceManager.addRoot(root);
+    if (!ret.ok) return ret;
+    syncProjectAssociation();
+    const meta = workspaceManager.getMeta();
+    addRecentWorkspace(meta);
+    return { ok: true, meta, nested: Boolean(ret.nested) };
+});
+
+ipcMain.handle('editbox.workspaceRemoveFolder', (_e, root) => {
+    const ret = workspaceManager.removeRoot(root);
+    if (!ret.ok) return ret;
+    const meta = workspaceManager.getMeta();
+    if (meta) {
+        syncProjectAssociation();
+        addRecentWorkspace(workspaceManager.getMeta());
+    }
+    return { ok: true, meta };
+});
 
 ipcMain.handle('editbox.workspaceClose', () => {
     workspaceManager.close();
@@ -441,15 +547,15 @@ ipcMain.handle('editbox.workspaceState', () => workspaceManager.getState());
 
 ipcMain.handle('editbox.workspaceIndex', () => workspaceManager.getIndex());
 
-ipcMain.handle('editbox.workspaceRefresh', () => {
-    workspaceManager.refresh();
-    return { ok: true };
+ipcMain.handle('editbox.workspaceRefresh', (_e, payload) => {
+    const data = payload && typeof payload === 'object' ? payload : {};
+    return workspaceManager.refresh(data.root);
 });
 
 ipcMain.handle('editbox.workspaceRecentGet', () => readRecentWorkspaces());
 
-ipcMain.handle('editbox.workspaceRecentRemove', (_e, root) => {
-    removeRecentWorkspace(root);
+ipcMain.handle('editbox.workspaceRecentRemove', (_e, id) => {
+    removeRecentWorkspace(id);
     return { ok: true };
 });
 
@@ -466,8 +572,19 @@ ipcMain.handle('editbox.projectList', () => projects.list());
 ipcMain.handle('editbox.projectSave', (_e, payload) => {
     const data = payload && typeof payload === 'object' ? payload : {};
     const meta = workspaceManager.getMeta();
-    const root = data.root || (meta ? meta.root : null);
-    return projects.save({ root, name: data.name });
+    const roots = Array.isArray(data.roots) && data.roots.length > 0
+        ? data.roots
+        : (meta ? meta.roots.map((item) => item.root) : []);
+    const saved = projects.save({ roots, name: data.name, workspaceId: meta ? meta.id : null });
+    if (!saved.ok) return saved;
+    if (meta) {
+        if (saved.project.workspaceId !== meta.id) {
+            projects.setWorkspaceId(saved.project.id, meta.id);
+            saved.project = { ...saved.project, workspaceId: meta.id };
+        }
+        workspaceManager.setProject({ projectId: saved.project.id, name: saved.project.name });
+    }
+    return saved;
 });
 
 ipcMain.handle('editbox.projectOpen', (_e, payload) => {
@@ -786,10 +903,14 @@ const MENU_I18N = {
         language: '语言(&L)(L)', options: '选项(&O)(O)', help: '帮助(&H)(H)',
         new: '新建(&N)', open: '打开...(&O)', save: '保存(&S)', saveAs: '另存为...(&A)',
         recent: '最近打开(&E)', noRecent: '（无最近文件）', clearRecent: '清除最近记录',
-        openFolder: '打开文件夹...(&D)', recentWorkspaces: '最近工作区(&W)',
+        openFolder: '打开文件夹...(&D)', addFolder: '将文件夹添加到工作区...(&A)',
+        recentWorkspaces: '最近工作区(&W)',
         noRecentWorkspaces: '（无最近工作区）', clearRecentWorkspaces: '清除最近工作区',
+        foldersCount: '（{count} 个文件夹）', partialMissing: '（部分目录不存在）',
+        untitledWorkspace: '未命名工作区',
         saveProject: '保存项目...(&P)', openProject: '打开项目...(&J)',
-        closeWorkspace: '关闭工作区(&K)', sidebar: '主侧栏(&B)', explorer: '文件浏览器(&E)',
+        closeWorkspace: '关闭工作区(&K)', closeFolder: '关闭文件夹(&F)',
+        sidebar: '主侧栏(&B)', explorer: '文件浏览器(&E)',
         reload: '重新载入(&R)', close: '关闭(&C)', closeOthers: '关闭其他(&T)', closeAll: '全部关闭(&L)',
         exit: '退出(&X)',
         undo: '撤销(&U)', redo: '重做(&R)', cut: '剪切(&T)', copy: '复制(&C)', paste: '粘贴(&P)',
@@ -811,10 +932,14 @@ const MENU_I18N = {
         language: 'Language(&L)(L)', options: 'Options(&O)(O)', help: 'Help(&H)(H)',
         new: 'New(&N)', open: 'Open...(&O)', save: 'Save(&S)', saveAs: 'Save As...(&A)',
         recent: 'Recent Files(&E)', noRecent: '(No Recent Files)', clearRecent: 'Clear Recent Files',
-        openFolder: 'Open Folder...(&D)', recentWorkspaces: 'Recent Workspaces(&W)',
+        openFolder: 'Open Folder...(&D)', addFolder: 'Add Folder to Workspace...(&A)',
+        recentWorkspaces: 'Recent Workspaces(&W)',
         noRecentWorkspaces: '(No Recent Workspaces)', clearRecentWorkspaces: 'Clear Recent Workspaces',
+        foldersCount: '({count} folders)', partialMissing: '(some folders missing)',
+        untitledWorkspace: 'Untitled Workspace',
         saveProject: 'Save Project...(&P)', openProject: 'Open Project...(&J)',
-        closeWorkspace: 'Close Workspace(&K)', sidebar: 'Primary Sidebar(&B)', explorer: 'Explorer(&E)',
+        closeWorkspace: 'Close Workspace(&K)', closeFolder: 'Close Folder(&F)',
+        sidebar: 'Primary Sidebar(&B)', explorer: 'Explorer(&E)',
         reload: 'Reload(&R)', close: 'Close(&C)', closeOthers: 'Close Others(&T)', closeAll: 'Close All(&L)',
         exit: 'Exit(&X)',
         undo: 'Undo(&U)', redo: 'Redo(&R)', cut: 'Cut(&T)', copy: 'Copy(&C)', paste: 'Paste(&P)',
@@ -885,14 +1010,20 @@ function buildRecentItems(M) {
 }
 
 function buildRecentWorkspaceItems(M) {
-    const roots = readRecentWorkspaces();
-    if (roots.length === 0) {
+    const entries = readRecentWorkspaces();
+    if (entries.length === 0) {
         return [{ label: M.noRecentWorkspaces, enabled: false }];
     }
-    const items = roots.map((root) => ({
-        label: `${path.basename(root)}  —  ${root}`.replace(/&/g, '&&'),
-        click: sendAction('workspace.openRecent', root)
-    }));
+    const items = entries.map((entry) => {
+        const displayName = entry.name || M.untitledWorkspace;
+        let label = `${displayName}  —  ${entry.roots[0]}`;
+        if (entry.kind === 'multi') label += ' ' + M.foldersCount.replace('{count}', String(entry.roots.length));
+        if (entry.missingRoots && entry.missingRoots.length > 0) label += ' ' + M.partialMissing;
+        return {
+            label: label.replace(/&/g, '&&'),
+            click: sendAction('workspace.openRecent', entry.id)
+        };
+    });
     items.push({ type: 'separator' });
     items.push({ label: M.clearRecentWorkspaces, click: clearRecentWorkspaces });
     return items;
@@ -902,7 +1033,9 @@ function buildMenu() {
     const settings = getStore('settings');
     const wordWrap = settings.get('wordWrap') !== false; // 默认开
     const showSidebar = settings.get('showSidebar') !== false; // 默认开
-    const hasWorkspace = Boolean(workspaceManager.getMeta());
+    const workspaceMeta = workspaceManager.getMeta();
+    const hasWorkspace = Boolean(workspaceMeta);
+    const multiRoot = Boolean(workspaceMeta && workspaceMeta.roots.length > 1);
     const lineNumbers = settings.get('lineNumbers') !== false; // 默认开
     const showWhitespace = settings.get('showWhitespace') === true;
     const showEol = settings.get('showEol') === true;
@@ -918,12 +1051,17 @@ function buildMenu() {
                 { label: M.open, accelerator: 'CmdOrCtrl+O', click: sendAction('file.open') },
                 // 打开文件夹 = Ctrl+K, Ctrl+O（VS Code 一致）；Electron 菜单不支持序列键，由渲染进程和弦处理
                 { label: M.openFolder, click: sendAction('workspace.openFolder') },
+                { label: M.addFolder, click: sendAction('workspace.addFolder') },
                 { label: M.recent, submenu: buildRecentItems(M) },
                 { label: M.recentWorkspaces, submenu: buildRecentWorkspaceItems(M) },
                 { type: 'separator' },
                 { label: M.saveProject, enabled: hasWorkspace, click: sendAction('workspace.saveProject') },
                 { label: M.openProject, accelerator: 'Shift+Alt+P', click: sendAction('workspace.openProject') },
-                { label: M.closeWorkspace, enabled: hasWorkspace, click: sendAction('workspace.close') },
+                {
+                    label: multiRoot ? M.closeWorkspace : M.closeFolder,
+                    enabled: hasWorkspace,
+                    click: sendAction('workspace.close')
+                },
                 { type: 'separator' },
                 { label: M.save, accelerator: 'CmdOrCtrl+S', click: sendAction('file.save') },
                 { label: M.saveAs, accelerator: 'CmdOrCtrl+Shift+S', click: sendAction('file.saveAs') },

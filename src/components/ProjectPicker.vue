@@ -7,22 +7,25 @@
                        :placeholder="commandMode ? $t('project.commandPlaceholder') : $t('project.filterPlaceholder')"
                        @keydown="onKeydown" />
             </div>
-            <ul v-if="filtered.length > 0" class="qp-list">
-                <li v-for="(item, idx) in filtered" :key="item.action || item.recentId || item.id"
-                    class="qp-item" :class="{ active: idx === activeIndex, missing: !item.exists }"
-                    @mouseenter="activeIndex = idx" @click="choose(item)">
-                    <div v-if="item.command" class="pp-main">
-                        <span class="pp-cmd-icon">{{ item.icon }}</span>
-                        <span class="pp-name">{{ item.name }}</span>
-                    </div>
-                    <div v-else class="pp-main">
-                        <span class="pp-name">{{ item.name }}</span>
-                        <span v-if="item.recent" class="pp-tag">{{ $t('project.recentTag') }}</span>
-                        <span v-if="!item.exists" class="pp-missing">{{ $t('project.missing') }}</span>
-                        <span v-else-if="item.partial" class="pp-missing">{{ $t('workspace.partialMissing') }}</span>
-                    </div>
-                    <span v-if="!item.command" class="pp-path" :title="pathLabel(item)">{{ pathLabel(item) }}</span>
-                </li>
+            <ul v-if="rows.length > 0" class="qp-list">
+                <template v-for="(row, idx) in rows" :key="row.key">
+                    <li v-if="row.type === 'group'" class="qp-group">{{ row.label }}</li>
+                    <li v-else
+                        class="qp-item" :class="{ active: idx === activeIndex, missing: !row.item.exists }"
+                        @mouseenter="activeIndex = idx" @click="choose(row.item)">
+                        <div v-if="row.item.command" class="pp-main">
+                            <span class="pp-cmd-icon">{{ row.item.icon }}</span>
+                            <span class="pp-name">{{ row.item.name }}</span>
+                        </div>
+                        <div v-else class="pp-main">
+                            <span class="pp-name">{{ row.item.name }}</span>
+                            <span v-if="row.item.recent" class="pp-tag">{{ $t('project.recentTag') }}</span>
+                            <span v-if="!row.item.exists" class="pp-missing">{{ $t('project.missing') }}</span>
+                            <span v-else-if="row.item.partial" class="pp-missing">{{ $t('workspace.partialMissing') }}</span>
+                        </div>
+                        <span v-if="!row.item.command" class="pp-path" :title="pathLabel(row.item)">{{ pathLabel(row.item) }}</span>
+                    </li>
+                </template>
             </ul>
             <div v-else class="qp-empty">{{ commandMode ? $t('project.noCommands') : $t('project.noProjects') }}</div>
             <footer class="qp-foot">{{ $t('project.pickerHint') }}</footer>
@@ -124,17 +127,57 @@ const filtered = computed(() => {
     });
 });
 
-watch(filtered, () => {
-    if (activeIndex.value >= filtered.value.length) {
-        activeIndex.value = Math.max(0, filtered.value.length - 1);
+const projectGroups = computed(() => {
+    const saved = filtered.value.filter((item) => !item.recent);
+    const recents = filtered.value.filter((item) => item.recent);
+    const groups = [];
+    if (saved.length > 0) {
+        groups.push({ key: 'saved', label: i18n.global.t('project.groupSaved'), items: saved });
     }
+    if (recents.length > 0) {
+        groups.push({ key: 'recent', label: i18n.global.t('project.groupRecent'), items: recents });
+    }
+    return groups;
 });
+
+// 模板与键盘导航共用的扁平行：命令模式无分组标题，项目模式在每组前插入不可选中的标题行
+const rows = computed(() => {
+    if (commandMode.value) {
+        return filtered.value.map((item) => ({ type: 'item', key: item.action, item }));
+    }
+    const out = [];
+    for (const group of projectGroups.value) {
+        out.push({ type: 'group', key: 'group:' + group.key, label: group.label });
+        for (const item of group.items) {
+            out.push({ type: 'item', key: item.recentId || item.id, item });
+        }
+    }
+    return out;
+});
+
+function isSelectable(index) {
+    const row = rows.value[index];
+    return Boolean(row && row.type === 'item');
+}
+
+function firstSelectable() {
+    const index = rows.value.findIndex((row) => row.type === 'item');
+    return index < 0 ? 0 : index;
+}
+
+function ensureActive() {
+    if (isSelectable(activeIndex.value)) return;
+    activeIndex.value = firstSelectable();
+}
+
+watch(rows, ensureActive);
 
 watch(() => props.visible, async (visible) => {
     if (!visible) return;
     query.value = props.mode === 'command' ? '>' : '';
     activeIndex.value = 0;
     await workspace.loadProjects();
+    ensureActive();
     await nextTick();
     if (inputRef.value) inputRef.value.focus();
 });
@@ -144,8 +187,16 @@ function close() {
 }
 
 function move(delta) {
-    if (filtered.value.length === 0) return;
-    activeIndex.value = (activeIndex.value + delta + filtered.value.length) % filtered.value.length;
+    const total = rows.value.length;
+    if (total === 0) return;
+    let index = activeIndex.value;
+    for (let step = 0; step < total; step += 1) {
+        index = (index + delta + total) % total;
+        if (isSelectable(index)) {
+            activeIndex.value = index;
+            return;
+        }
+    }
 }
 
 async function choose(item) {
@@ -184,15 +235,17 @@ async function onKeydown(event) {
     }
     if (event.key === 'Enter') {
         event.preventDefault();
-        const item = filtered.value[activeIndex.value];
-        if (item) await choose(item);
+        const row = rows.value[activeIndex.value];
+        if (!row || row.type !== 'item') return;
+        await choose(row.item);
         return;
     }
     if (event.key === 'Delete') {
         event.preventDefault();
         if (commandMode.value) return;
-        const item = filtered.value[activeIndex.value];
-        if (!item) return;
+        const row = rows.value[activeIndex.value];
+        if (!row || row.type !== 'item') return;
+        const item = row.item;
         if (item.recent) await workspace.removeRecent(item.recentId);
         else await workspace.removeProject(item.id);
         return;
@@ -200,13 +253,21 @@ async function onKeydown(event) {
     if (event.key === 'F2') {
         event.preventDefault();
         if (commandMode.value) return;
-        const item = filtered.value[activeIndex.value];
+        const row = rows.value[activeIndex.value];
+        if (!row || row.type !== 'item') return;
+        const item = row.item;
         if (item && item.id) await workspace.renameProject(item.id);
     }
 }
 </script>
 
 <style scoped>
+.qp-group {
+    padding: 8px 12px 2px;
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+    user-select: none;
+}
 .pp-item.missing {
     opacity: 0.6;
 }

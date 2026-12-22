@@ -167,6 +167,8 @@
         "removeHint": "只移除记录，不删除目录文件。",
         "missing": "目录不存在",
         "recentTag": "最近",
+        "groupSaved": "保存的项目",
+        "groupRecent": "最近工作区",
         "missingHint": "目录「{path}」已不存在，是否移除该项目？",
         "limit": "项目数量已达上限（200）",
         "renameTitle": "重命名项目",

@@ -167,6 +167,8 @@
         "removeHint": "Only the record is removed; files on disk are kept.",
         "missing": "Folder Not Found",
         "recentTag": "Recent",
+        "groupSaved": "Saved Projects",
+        "groupRecent": "Recent Workspaces",
         "missingHint": "Folder \"{path}\" no longer exists. Remove this project?",
         "limit": "Project limit reached (200)",
         "renameTitle": "Rename Project",

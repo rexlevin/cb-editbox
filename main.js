@@ -491,7 +491,10 @@ function syncProjectAssociation() {
 }
 
 ipcMain.handle('editbox.workspaceOpenDialog', async () => {
-    const result = await dialog.showOpenDialog(mainWindow, { properties: ['openDirectory'] });
+    const result = await dialog.showOpenDialog(mainWindow, {
+        title: DIALOG_I18N[resolveLocale()].openFolder,
+        properties: ['openDirectory']
+    });
     if (result.canceled || !result.filePaths[0]) return { ok: false, canceled: true };
     return openWorkspaceRoots([result.filePaths[0]], {});
 });
@@ -508,7 +511,10 @@ ipcMain.handle('editbox.workspaceOpenRoots', (_e, payload) => {
 });
 
 ipcMain.handle('editbox.workspaceAddFolderDialog', async () => {
-    const result = await dialog.showOpenDialog(mainWindow, { properties: ['openDirectory'] });
+    const result = await dialog.showOpenDialog(mainWindow, {
+        title: DIALOG_I18N[resolveLocale()].addFolder,
+        properties: ['openDirectory']
+    });
     if (result.canceled || !result.filePaths[0]) return { ok: false, canceled: true };
     const ret = workspaceManager.addRoot(result.filePaths[0]);
     if (!ret.ok) return ret;
@@ -957,6 +963,12 @@ const MENU_I18N = {
         markdownPreview: 'Markdown Live Preview(&M)',
         settings: 'Settings...(&S)', about: 'About EditBox(&A)'
     }
+};
+
+// 系统文件对话框标题（不含菜单快捷键后缀）
+const DIALOG_I18N = {
+    'zh-CN': { openFolder: '打开文件夹', addFolder: '将文件夹添加到工作区' },
+    'en-US': { openFolder: 'Open Folder', addFolder: 'Add Folder to Workspace' }
 };
 
 // 解析当前界面语言：显式设置优先，system 跟随 app 语言

@@ -43,13 +43,19 @@
         <StatusBar />
 
         <LanguagePicker
+            ref="languagePickerRef"
             :current="activeLanguage"
+            :suspended="quickOpenVisible"
             @select="onPickLanguage"
             @close="focusActiveEditor"
         />
 
         <ProjectPicker :visible="projectPickerVisible" :mode="projectPickerMode"
                        @close="projectPickerVisible = false" @run="onPickerRun" />
+
+        <QuickOpen ref="quickOpenRef" :visible="quickOpenVisible" :mode="quickOpenMode"
+                   :get-doc-meta="getActiveDocMeta"
+                   @close="onQuickOpenClose" @jump="onQuickOpenJump" />
 
         <WhatsNewDialog v-if="whatsNew" :payload="whatsNew" @close="whatsNew = null" />
     </div>
@@ -68,6 +74,7 @@ import LanguagePicker from '@/components/LanguagePicker.vue';
 import FileTree from '@/components/FileTree.vue';
 import ActivityBar from '@/components/ActivityBar.vue';
 import ProjectPicker from '@/components/ProjectPicker.vue';
+import QuickOpen from '@/components/QuickOpen.vue';
 import WhatsNewDialog from '@/components/WhatsNewDialog.vue';
 
 const { t, locale } = useI18n();
@@ -75,6 +82,10 @@ const store = useEditorStore();
 const workspace = useWorkspaceStore();
 const projectPickerVisible = ref(false);
 const projectPickerMode = ref('project');
+const quickOpenVisible = ref(false);
+const quickOpenMode = ref('file');
+const quickOpenRef = ref(null);
+const languagePickerRef = ref(null);
 const whatsNew = ref(null);
 const appVersion = (typeof __APP_VERSION__ !== 'undefined') ? __APP_VERSION__ : '';
 const conflictTab = computed(() => store.tabs.find(tab => tab.externalConflict) || null);
@@ -99,6 +110,35 @@ function focusActiveEditor() {
 const activeLanguage = computed(() => store.activeTab?.language ?? null);
 function onPickLanguage(name) {
     activeEditorApi.value?.setLanguage(name);
+}
+
+// 快速打开（Ctrl+P）：文件模式目前由菜单/加速键直接打开，行号模式在输入框内用 `:` 前缀切换
+function getActiveDocMeta() {
+    return activeEditorApi.value?.getDocMeta?.() || null;
+}
+
+function openQuickOpen(mode = 'file') {
+    // 浮层互斥：同一时刻只保留快速打开
+    projectPickerVisible.value = false;
+    languagePickerRef.value?.close();
+    if (quickOpenVisible.value) {
+        quickOpenRef.value?.focusInput();
+        return;
+    }
+    quickOpenMode.value = mode;
+    quickOpenVisible.value = true;
+}
+
+function onQuickOpenClose() {
+    quickOpenVisible.value = false;
+    focusActiveEditor();
+}
+
+function onQuickOpenJump({ line, col }) {
+    quickOpenVisible.value = false;
+    nextTick(() => {
+        activeEditorApi.value?.jumpToLine(line, col);
+    });
 }
 
 async function openDialog() {
@@ -141,6 +181,10 @@ async function onMenuAction(action, payload) {
         }
         case 'file.open': {
             await openDialog();
+            break;
+        }
+        case 'quickOpen.file': {
+            openQuickOpen('file');
             break;
         }
         case 'file.openRecent': {
@@ -283,9 +327,11 @@ async function onMenuAction(action, payload) {
             await workspace.refresh();
             break;
         case 'workspace.saveProject':
+            quickOpenVisible.value = false;
             await workspace.saveCurrentAsProject();
             break;
         case 'workspace.openProject':
+            quickOpenVisible.value = false;
             projectPickerMode.value = 'project';
             projectPickerVisible.value = true;
             break;
@@ -411,6 +457,8 @@ function resetChord() {
 }
 
 function onGlobalKeydown(event) {
+    // 快速打开占用期间不接管 Ctrl+K 和弦，避免与输入框/面板交互叠加
+    if (quickOpenVisible.value) return;
     const mod = event.ctrlKey || event.metaKey;
     const key = event.key.toLowerCase();
     if (!chordArmed) {

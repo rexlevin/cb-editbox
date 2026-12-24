@@ -2,6 +2,7 @@
     "act": {
         "new": "New File",
         "open": "Open",
+        "quickOpen": "Quick Open File",
         "save": "Save",
         "saveAs": "Save As",
         "backToEditor": "Back to Editor",
@@ -218,6 +219,29 @@
     },
     "key": {
         "wheel": "Mouse Wheel"
+    },
+    "quickOpen": {
+        "placeholderFile": "Type a file name or path",
+        "placeholderLine": "Type a line number, e.g. :120 or :120:8",
+        "modeFile": "File",
+        "groupOpened": "Open",
+        "groupWorkspace": "Workspace Files",
+        "groupRecent": "Recent",
+        "groupDir": "Current Folder",
+        "noMatch": "No matching results",
+        "emptyHint": "Nothing to show. Press Ctrl+O to open a file",
+        "needTab": "Open or create a tab first",
+        "lineHint": "Current line {line} of {lines}",
+        "lineTarget": "Jump to line {line}, column {col}",
+        "lineInvalid": "Invalid line format. Try :120 or :120:8",
+        "truncated": "Too many results; showing the first {count}. Keep typing to narrow down",
+        "scanning": "Building the workspace index…",
+        "indexTruncated": "The workspace index was truncated; only indexed files can be searched",
+        "dirTruncated": "Showing the first {count} files",
+        "hintFile": "↑↓ to select · Enter to open · Esc to close",
+        "hintJump": "Enter to jump · Esc to close",
+        "badgeDirty": "Unsaved",
+        "badgeCurrent": "Current"
     },
     "menu": {
         "file": "File",

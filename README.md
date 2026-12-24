@@ -56,6 +56,7 @@ A standalone settings window for language, appearance, fonts, keyboard shortcuts
 - **Multi-root workspaces** — add more folders to the current window with **File > Add Folder to Workspace...**; the explorer groups files by folder, any folder can be removed from the workspace without closing its open tabs, and adding or removing a folder never switches the tab session. Duplicate folders are rejected and overlapping folders are flagged.
 - **Projects** — save the current folder set (one or many) as a named project from **File > Save Project...** and switch to it with `Shift + Alt + P`; the project picker supports open, delete and rename, projects are independent of the recent-workspaces list, and reopening a project restores its tabs.
 - **Syntax highlighting** — 30+ languages including JavaScript, TypeScript, Python, Go, Rust, Java, C/C++, C#, HTML, CSS, Vue, JSX/TSX, JSON, XML, Markdown, SQL, Shell, YAML, Dockerfile, TOML and properties files, with manual language override from a menu grouped by first letter.
+- **Quick open** — `Ctrl + P` opens a keyboard-first file picker: search open tabs, files from the workspace index (when a folder is open), recent files or the current file's folder; type `:120` or `:120:8` to jump straight to a line or line/column.
 - **Quick language picker** — `Ctrl + K, M` opens a searchable language panel for the active tab; filter by name, alias or file extension and confirm with the arrow keys and Enter.
 - **Find and replace** — in-document search and replace, with a floating panel pinned to the top-right of the editor.
 - **Markdown live preview** — headings, bold/italic, strikethrough, inline code, links, quotes, code blocks, horizontal rules and lists are rendered inline while the cursor line keeps its source; GFM tables and KaTeX math are previewed below their source; task-list checkboxes can be clicked to toggle `- [ ]` / `- [x]`; images from absolute, relative and remote paths are rendered, with standalone images shown as source + preview. `Ctrl + Click` on a link opens it in the system browser. Enabled by default, toggled from **View > Markdown Live Preview** or `Ctrl + Shift + M`; automatically disabled for documents over 5000 lines or 3 MB with a one-time notice.
@@ -96,6 +97,7 @@ EditBox is a Canbox app and requires the [Canbox](https://canbox-io.github.io/ca
 | ------------------------------------------ | ----------------------------- |
 | `Ctrl + N`                                 | New file                      |
 | `Ctrl + O`                                 | Open file                     |
+| `Ctrl + P`                                 | Quick open (file or `:line`)  |
 | `Ctrl + K` `Ctrl + O`                      | Open a folder as a workspace  |
 | `Ctrl + B`                                 | Toggle primary sidebar        |
 | `Ctrl + Shift + E`                         | Toggle explorer               |

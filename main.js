@@ -16,7 +16,7 @@ const { detectEncoding, decode, encodeWithLossyCheck, bomBuffer } = require('./l
 const { analyzeEol, convertEol, normalizeLf } = require('./lib/eol');
 const watcher = require('./lib/watcher');
 const { listFonts } = require('./lib/fonts');
-const { createWorkspaceManager } = require('./lib/workspace');
+const { createWorkspaceManager, BINARY_EXTENSIONS } = require('./lib/workspace');
 const { createProjects } = require('./lib/projects');
 const taskbar = require('./lib/taskbar');
 
@@ -366,6 +366,38 @@ ipcMain.handle('editbox.recentAdd', (_e, filePath) => {
 ipcMain.handle('editbox.recentRemove', (_e, filePath) => {
     removeRecentFile(filePath);
     return { ok: true };
+});
+
+// ---------------------------------------------------------------------------
+// IPC: 快速打开的当前目录兜底（无工作区时只列一层，不递归、不读文件内容）
+// ---------------------------------------------------------------------------
+const LIST_DIR_LIMIT = 300;
+
+ipcMain.handle('editbox.listDir', (_e, dirPath) => {
+    try {
+        if (typeof dirPath !== 'string' || !dirPath.trim()) {
+            return { ok: false, entries: [], truncated: false };
+        }
+        const dir = path.resolve(dirPath);
+        if (!fs.statSync(dir).isDirectory()) {
+            return { ok: false, entries: [], truncated: false };
+        }
+        const entries = fs.readdirSync(dir, { withFileTypes: true })
+            .filter((entry) => entry.isFile())
+            .filter((entry) => !entry.name.startsWith('.'))
+            .filter((entry) => !BINARY_EXTENSIONS.has(path.extname(entry.name).toLowerCase()))
+            .map((entry) => ({ name: entry.name, path: path.join(dir, entry.name) }));
+        entries.sort((a, b) => a.name.localeCompare(b.name));
+        return {
+            ok: true,
+            dir,
+            entries: entries.slice(0, LIST_DIR_LIMIT),
+            truncated: entries.length > LIST_DIR_LIMIT
+        };
+    } catch (error) {
+        // 目录不存在/无权限时静默降级，面板只展示其他来源
+        return { ok: false, entries: [], truncated: false };
+    }
 });
 
 ipcMain.handle('editbox.watchRegister', (_e, filePath, mtimeMs, size) => {
@@ -907,7 +939,8 @@ const MENU_I18N = {
     'zh-CN': {
         file: '文件(&F)(F)', edit: '编辑(&E)(E)', search: '搜索(&S)(S)', view: '视图(&V)(V)',
         language: '语言(&L)(L)', options: '选项(&O)(O)', help: '帮助(&H)(H)',
-        new: '新建(&N)', open: '打开...(&O)', save: '保存(&S)', saveAs: '另存为...(&A)',
+        new: '新建(&N)', open: '打开...(&O)', quickOpen: '快速打开...(&P)',
+        save: '保存(&S)', saveAs: '另存为...(&A)',
         recent: '最近打开(&E)', noRecent: '（无最近文件）', clearRecent: '清除最近记录',
         openFolder: '打开文件夹...(&D)', addFolder: '将文件夹添加到工作区...(&A)',
         recentWorkspaces: '最近工作区(&W)',
@@ -936,7 +969,8 @@ const MENU_I18N = {
     'en-US': {
         file: 'File(&F)(F)', edit: 'Edit(&E)(E)', search: 'Search(&S)(S)', view: 'View(&V)(V)',
         language: 'Language(&L)(L)', options: 'Options(&O)(O)', help: 'Help(&H)(H)',
-        new: 'New(&N)', open: 'Open...(&O)', save: 'Save(&S)', saveAs: 'Save As...(&A)',
+        new: 'New(&N)', open: 'Open...(&O)', quickOpen: 'Quick Open...(&P)',
+        save: 'Save(&S)', saveAs: 'Save As...(&A)',
         recent: 'Recent Files(&E)', noRecent: '(No Recent Files)', clearRecent: 'Clear Recent Files',
         openFolder: 'Open Folder...(&D)', addFolder: 'Add Folder to Workspace...(&A)',
         recentWorkspaces: 'Recent Workspaces(&W)',
@@ -1061,6 +1095,7 @@ function buildMenu() {
             submenu: [
                 { label: M.new, accelerator: 'CmdOrCtrl+N', click: sendAction('file.new') },
                 { label: M.open, accelerator: 'CmdOrCtrl+O', click: sendAction('file.open') },
+                { label: M.quickOpen, accelerator: 'CmdOrCtrl+P', click: sendAction('quickOpen.file') },
                 // 打开文件夹 = Ctrl+K, Ctrl+O（VS Code 一致）；Electron 菜单不支持序列键，由渲染进程和弦处理
                 { label: M.openFolder, click: sendAction('workspace.openFolder') },
                 { label: M.addFolder, click: sendAction('workspace.addFolder') },

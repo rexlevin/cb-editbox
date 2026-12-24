@@ -550,6 +550,31 @@ watch(() => props.tab.overwrite, (value) => {
 function focusEditor() {
     if (view && !view.destroyed) view.focus();
 }
+
+// 快速打开的行号模式：文档行列信息（1 基）
+function getDocMeta() {
+    if (!view || view.destroyed) return null;
+    const doc = view.state.doc;
+    const head = view.state.selection.main.head;
+    const line = doc.lineAt(head);
+    return { lines: doc.lines, line: line.number, col: head - line.from + 1 };
+}
+
+// 跳转到指定行列：行/列越界自动收敛，列超出本行长度时落到行尾
+function jumpToLine(lineNumber, colNumber) {
+    if (!view || view.destroyed) return;
+    const doc = view.state.doc;
+    const lineNo = Math.min(Math.max(1, Math.trunc(Number(lineNumber)) || 1), doc.lines);
+    const info = doc.line(lineNo);
+    const col = Math.min(Math.max(1, Math.trunc(Number(colNumber)) || 1) - 1, info.length);
+    const pos = info.from + col;
+    view.focus();
+    view.dispatch({
+        selection: { anchor: pos },
+        effects: EditorView.scrollIntoView(pos, { y: 'center' })
+    });
+}
+
 function setWordWrap(on) {
     if (!view || view.destroyed) return;
     view.dispatch({ effects: wrapComp.reconfigure(on ? EditorView.lineWrapping : []) });
@@ -999,6 +1024,7 @@ function toggleOverwriteCmd() {
 
 defineExpose({
     focusEditor, setLanguage, setWordWrap, setLineNumbers, setTabSize,
+    getDocMeta, jumpToLine,
     setDefaultIndentStyle, setAutoIndent,
     setShowWhitespace, setShowEol, setShowMinimap, setShowOutline, setMarkdownPreview,
     setEditorFont, setAppTheme,

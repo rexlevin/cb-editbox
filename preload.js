@@ -6,7 +6,7 @@
  *   - readFile(path) / readFileBackup(backupId)
  *   - writeFile(payload) / writeFileForceUtf8(payload)
  *   - revealFile(path) / openExternal(url)
- *   - recentGet() / recentAdd(path) / recentRemove(path)
+ *   - recentGet() / recentAdd(path) / recentRemove(path) / listDir(dirPath)
  *   - saveBackup({path, content})
  *   - sessionGet() / sessionUpdate(payload)
  *   - openWorkspaceDialog() / openWorkspace(root) / openWorkspaceRoots(payload)
@@ -48,6 +48,7 @@ contextBridge.exposeInMainWorld('editbox', {
     recentGet: () => ipcRenderer.invoke('editbox.recentGet'),
     recentAdd: (filePath) => ipcRenderer.invoke('editbox.recentAdd', filePath),
     recentRemove: (filePath) => ipcRenderer.invoke('editbox.recentRemove', filePath),
+    listDir: (dirPath) => ipcRenderer.invoke('editbox.listDir', dirPath),
 
     saveBackup: (payload) => ipcRenderer.invoke('editbox.saveBackup', payload),
 

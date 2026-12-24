@@ -47,7 +47,9 @@ import { languages } from '@codemirror/language-data';
 
 const props = defineProps({
     // 当前标签页的语言名（null 表示纯文本）
-    current: { type: String, default: null }
+    current: { type: String, default: null },
+    // 其他浮层（快速打开）占用期间挂起和弦，避免两个浮层叠加
+    suspended: { type: Boolean, default: false }
 });
 const emit = defineEmits(['select', 'close']);
 
@@ -185,6 +187,10 @@ function disarm() {
 }
 
 function onWindowKeydown(e) {
+    if (props.suspended) {
+        disarm();
+        return;
+    }
     if (open.value) return;
     const ctrl = e.ctrlKey || e.metaKey;
     if (!chordArmed) {
@@ -219,6 +225,8 @@ onBeforeUnmount(() => {
     disarm();
     window.removeEventListener('keydown', onWindowKeydown, true);
 });
+
+defineExpose({ close });
 </script>
 
 <style scoped>

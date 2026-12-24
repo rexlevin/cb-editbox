@@ -232,6 +232,7 @@ const explorerFontSizeNum = computed(() => Number(explorerFontSize.value) || 13)
 const shortcuts = computed(() => [
     { key: 'new', keys: ['Ctrl', 'N'], label: 'act.new' },
     { key: 'open', keys: ['Ctrl', 'O'], label: 'act.open' },
+    { key: 'quickOpen', keys: ['Ctrl', 'P'], label: 'act.quickOpen' },
     { key: 'openFolder', keys: ['Ctrl+K', 'Ctrl+O'], label: 'act.openFolder' },
     { key: 'closeWorkspaceChord', keys: ['Ctrl+K', 'F'], label: 'act.closeWorkspace' },
     { key: 'languagePicker', keys: ['Ctrl+K', 'M'], label: 'act.languagePicker' },

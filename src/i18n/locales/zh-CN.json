@@ -2,6 +2,7 @@
     "act": {
         "new": "新建",
         "open": "打开",
+        "quickOpen": "快速打开文件",
         "save": "保存",
         "saveAs": "另存为",
         "backToEditor": "返回编辑器",
@@ -218,6 +219,29 @@
     },
     "key": {
         "wheel": "鼠标滚轮"
+    },
+    "quickOpen": {
+        "placeholderFile": "输入文件名或路径",
+        "placeholderLine": "输入行号，例如 :120 或 :120:8",
+        "modeFile": "文件",
+        "groupOpened": "已打开",
+        "groupWorkspace": "工作区文件",
+        "groupRecent": "最近打开",
+        "groupDir": "当前目录",
+        "noMatch": "无匹配结果",
+        "emptyHint": "没有可显示的文件，按 Ctrl+O 打开文件",
+        "needTab": "请先打开或新建一个标签页",
+        "lineHint": "当前第 {line} 行，共 {lines} 行",
+        "lineTarget": "跳转到第 {line} 行，第 {col} 列",
+        "lineInvalid": "行号格式无效，请输入例如 :120 或 :120:8",
+        "truncated": "结果较多，仅显示前 {count} 条，继续输入以筛选",
+        "scanning": "正在建立工作区索引…",
+        "indexTruncated": "工作区索引已截断，仅能搜索已索引的文件",
+        "dirTruncated": "仅显示前 {count} 个文件",
+        "hintFile": "↑↓ 选择 · Enter 打开 · Esc 关闭",
+        "hintJump": "Enter 跳转 · Esc 关闭",
+        "badgeDirty": "未保存",
+        "badgeCurrent": "当前"
     },
     "menu": {
         "file": "文件",

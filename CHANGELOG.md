@@ -4,6 +4,22 @@
 
 格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/)。
 
+## [0.1.6] - 2026-12-24
+
+### feat | 新功能 / Features
+
+新增快速打开（`Ctrl + P`）：文件模式可检索已打开标签、工作区索引、最近文件与当前目录，输入 `:` 前缀可按行号 / 行列跳转
+文件菜单新增「快速打开...」，设置页快捷键清单同步登记；无工作区时自动回退到当前文件所在目录
+
+Quick Open (`Ctrl + P`): search open tabs, the workspace index, recent files and the current folder; use a `:` prefix to jump to a line or line/column
+Added File > Quick Open... with the shortcut registered in Settings; falls back to the active file's folder when no workspace is open
+
+### fix | 问题修复 / Bug Fixes
+
+文件夹选择对话框标题改为跟随界面语言，不再显示系统默认标题
+
+Folder picker dialogs now use localized titles instead of the system default
+
 ## [0.1.5] - 2026-12-22
 
 ### feat | 新功能 / Features
